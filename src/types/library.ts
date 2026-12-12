@@ -25,7 +25,6 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  password: string;
   avatarUrl?: string;
   role: 'reader' | 'admin';
   totalPoints: number;
@@ -38,7 +37,6 @@ export interface User {
 // id: identificador único (UUID)
 // name: nome completo do usuário
 // email: endereço de e-mail
-// password: senha criptografada (não armazenada em texto claro)
 // avatarUrl: URL da foto de perfil (opcional)
 // role: papel do usuário ('reader' para leitor, 'admin' para bibliotecário)
 // totalPoints: pontos totais acumulados (não diminuem com resgates)
