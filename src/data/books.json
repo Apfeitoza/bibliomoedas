@@ -1,0 +1,35 @@
+[
+  {
+    "id": "bk-001",
+    "tombo": "42391",
+    "classificationCode": "869.93",
+    "title": "Sombras de um verão",
+    "author": "Autor do Exemplar",
+    "synopsis": "Sinopse obtida na consulta da Google Books API ou preenchida manualmente quando não houver retorno na API.",
+    "category": "Literatura",
+    "status": "borrowed",
+    "coverUrl": "https://books.google.com/books/content?id=EXEMPLO&printsec=frontcover&img=1&zoom=1"
+  },
+  {
+    "id": "bk-002",
+    "tombo": "42392",
+    "classificationCode": "869.94",
+    "title": "O verão que não foi",
+    "author": "Autor do Exemplar",
+    "synopsis": "Sinopse obtida na consulta da Google Books API ou preenchida manualmente quando não houver retorno na API.",
+    "category": "Literatura",
+    "status": "available",
+    "coverUrl": "https://books.google.com/books/content?id=EXEMPLO2&printsec=frontcover&img=1&zoom=1"
+  },
+  {
+    "id": "bk-003",
+    "tombo": "42393",
+    "classificationCode": "869.95",
+    "title": "Fim de semana em casa",
+    "author": "Autor do Exemplar",
+    "synopsis": "Sinopse obtida na consulta da Google Books API ou preenchida manualmente quando não houver retorno na API.",
+    "category": "Literatura",
+    "status": "reserved",
+    "coverUrl": "https://books.google.com/books/content?id=EXEMPLO3&printsec=frontcover&img=1&zoom=1"
+  }
+]
