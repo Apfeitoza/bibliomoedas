@@ -1,0 +1,164 @@
+import type React from 'react';
+import {
+  BookOpen,
+  Coins,
+  Gift,
+  HeartHandshake,
+  HelpCircle,
+  LayoutDashboard,
+} from 'lucide-react';
+import type { ReaderTabId } from '../../types/library';
+
+// Propriedades do layout principal da Visão do Leitor.
+export interface ReaderLayoutProps {
+  activeTab: ReaderTabId;
+  onTabChange: (tab: ReaderTabId) => void;
+  readerName: string;
+  availablePoints: number;
+  children: React.ReactNode;
+}
+
+// Configuração das 5 abas de navegação Mobile-First do perfil Leitor.
+interface NavigationItem {
+  id: ReaderTabId;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
+}
+
+const NAVIGATION_ITEMS: NavigationItem[] = [
+  {
+    id: 'dashboard',
+    label: 'Painel do Leitor',
+    shortLabel: 'Painel',
+    icon: LayoutDashboard,
+  },
+  {
+    id: 'catalog',
+    label: 'Catálogo de Livros',
+    shortLabel: 'Catálogo',
+    icon: BookOpen,
+  },
+  {
+    id: 'rewards',
+    label: 'Vitrine de Brindes',
+    shortLabel: 'Brindes',
+    icon: Gift,
+  },
+  {
+    id: 'donations',
+    label: 'Doar Livro',
+    shortLabel: 'Doação',
+    icon: HeartHandshake,
+  },
+  {
+    id: 'how-it-works',
+    label: 'Como Funciona',
+    shortLabel: 'Regras',
+    icon: HelpCircle,
+  },
+];
+
+/**
+ * Cabeçalho institucional e navegação por abas acessível (WCAG 2.1 AA / eMAG) da Visão do Leitor.
+ */
+export function ReaderLayout({
+  activeTab,
+  onTabChange,
+  readerName,
+  availablePoints,
+  children,
+}: ReaderLayoutProps) {
+  return (
+    <div className="min-h-screen bg-neutral text-slate-900 flex flex-col">
+      {/* Link de salto rápido para leitores de tela e navegação via teclado (eMAG) */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:text-primary-dark focus:px-4 focus:py-2 focus:rounded-md focus:font-bold focus:shadow-md"
+      >
+        Pular para o conteúdo principal
+      </a>
+
+      {/* Cabeçalho Institucional */}
+      <header className="bg-primary-dark text-white shadow-sm">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center shrink-0">
+              <BookOpen size={22} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-base sm:text-lg font-bold leading-tight truncate">
+                Bibliomoedas
+              </p>
+              <p className="text-xs text-blue-100 truncate">
+                Biblioteca Pública &ldquo;Nina Silva&rdquo;
+              </p>
+            </div>
+          </div>
+
+          {/* Resumo rápido de saldo disponível no topo */}
+          <div
+            className="flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-3 py-1.5 shrink-0"
+            aria-label={`Saldo disponível de ${readerName}: ${availablePoints} Bibliomoedas`}
+          >
+            <Coins size={16} aria-hidden="true" className="text-gold shrink-0" />
+            <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
+              B$ {availablePoints}
+            </span>
+          </div>
+        </div>
+
+        {/* Barra de Navegação Mobile-First por Abas */}
+        <nav
+          aria-label="Navegação principal do leitor"
+          className="bg-white text-slate-700 border-b border-slate-200"
+        >
+          <div className="max-w-5xl mx-auto px-2 sm:px-6">
+            <ul className="grid grid-cols-5 sm:flex sm:gap-2 py-1">
+              {NAVIGATION_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <li key={item.id} className="flex">
+                    <button
+                      type="button"
+                      onClick={() => onTabChange(item.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={[
+                        'w-full sm:w-auto min-h-[48px] px-1.5 sm:px-4 py-1.5 rounded-md flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 text-[11px] sm:text-sm font-semibold transition-colors',
+                        isActive
+                          ? 'bg-primary text-white'
+                          : 'text-slate-700 hover:text-accent hover:bg-accent-light',
+                      ].join(' ')}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      <span className="sm:hidden leading-none">
+                        {item.shortLabel}
+                      </span>
+                      <span className="hidden sm:inline">{item.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </nav>
+      </header>
+
+      {/* Conteúdo Principal da Aba Ativa */}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 focus:outline-none"
+      >
+        {children}
+      </main>
+
+      {/* Rodapé Institucional Simples */}
+      <footer className="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-600">
+        Programa Bibliomoedas (B$) • Biblioteca Pública Municipal de Assis
+        &ldquo;Nina Silva&rdquo; — Visão do Leitor
+      </footer>
+    </div>
+  );
+}

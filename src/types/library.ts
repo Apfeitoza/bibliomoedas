@@ -117,3 +117,33 @@ export interface PointTransaction {
 // points: quantidade de pontos adicionados ou subtraídos
 // description: descrição da transação
 // createdAt: data de criação da transação
+
+export interface RewardReservation {
+  id: string;
+  userId: string;
+  rewardId: string;
+  rewardTitle: string;
+  pointsCost: number;
+  pickupCode: string;
+  status: 'pending' | 'picked_up';
+  createdAt: string;
+}
+
+// RewardReservation representa uma reserva de brinde para retirada presencial no balcão (RN02).
+// id: identificador único da reserva
+// userId: ID do leitor que realizou a reserva
+// rewardId: ID do brinde reservado
+// rewardTitle: nome do brinde no momento da reserva
+// pointsCost: custo em Bibliomoedas (B$) debitado do saldo disponível
+// pickupCode: código gerado para conferência e baixa presencial na biblioteca
+// status: status da retirada ('pending' aguardando retirada no balcão, 'picked_up' retirada confirmada)
+// createdAt: data e hora da reserva
+
+export type ReaderTabId =
+  | 'dashboard'
+  | 'catalog'
+  | 'rewards'
+  | 'donations'
+  | 'how-it-works';
+
+// ReaderTabId define os identificadores das abas de navegação da Visão do Leitor.

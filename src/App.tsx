@@ -1,251 +1,167 @@
 import { useState } from 'react';
-import type { Book } from './types/library';
-import { Badge } from './components/ui/Badge';
-import { BookCard } from './components/ui/BookCard';
-import { Button } from './components/ui/Button';
-import { Card } from './components/ui/Card';
-import { Input } from './components/ui/Input';
-import { Modal } from './components/ui/Modal';
-import { Textarea } from './components/ui/Textarea';
+import type {
+  DonationIntent,
+  PointTransaction,
+  ReaderTabId,
+  Reward,
+  RewardReservation,
+  User,
+} from './types/library';
+import {
+  INITIAL_BOOKS,
+  INITIAL_CURRENT_USER_ID,
+  INITIAL_DONATION_INTENTS,
+  INITIAL_LOANS,
+  INITIAL_REWARDS,
+  INITIAL_TRANSACTIONS,
+  INITIAL_USERS,
+} from './data/readerMockData';
+import { ReaderLayout } from './components/layout/ReaderLayout';
+import { BookCatalog } from './components/reader/BookCatalog';
+import {
+  DonationIntentForm,
+  type NewDonationPayload,
+} from './components/reader/DonationIntentForm';
+import { HowItWorks } from './components/reader/HowItWorks';
+import { ReaderDashboard } from './components/reader/ReaderDashboard';
+import { RewardsStore } from './components/reader/RewardsStore';
 
-// Exemplares fictícios para demonstrar o componente BookCard no preview do Design System.
-const SAMPLE_BOOKS: Book[] = [
-  {
-    id: 'bk-preview-01',
-    tombo: '42391',
-    classificationCode: '869.93',
-    title: 'Quarto de Despejo: Diário de uma Favelada',
-    author: 'Carolina Maria de Jesus',
-    synopsis:
-      'Relato autêntico e potente do cotidiano na favela do Canindé, em São Paulo, escrito em diários entre 1955 e 1960 por uma das vozes mais importantes da literatura brasileira.',
-    category: 'Literatura Brasileira',
-    status: 'available',
-    coverUrl: '',
-  },
-  {
-    id: 'bk-preview-02',
-    tombo: '42392',
-    classificationCode: '869.93',
-    title: 'Capitães da Areia',
-    author: 'Jorge Amado',
-    synopsis:
-      'Acompanhe a trajetória de Pedro Bala e do grupo de meninos em situação de rua que vivem em um trapiche abandonado em Salvador, buscando liberdade e solidariedade.',
-    category: 'Romance',
-    status: 'borrowed',
-    coverUrl: '',
-  },
-];
-
+/**
+ * Aplicação principal — Etapa 3 (Visão do Leitor).
+ * Gerencia a navegação por abas e os estados locais coerentes com as Regras de Negócio RN01–RN04.
+ */
 export function App() {
-  // Estados locais para testar interatividade dos campos e do modal no navegador.
-  const [readerName, setReaderName] = useState<string>('');
-  const [donationNotes, setDonationNotes] = useState<string>('');
-  const [showValidationErrors, setShowValidationErrors] =
-    useState<boolean>(false);
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [feedbackMessage, setFeedbackMessage] = useState<string>('');
+  // Aba ativa na navegação Mobile-First do leitor.
+  const [activeTab, setActiveTab] = useState<ReaderTabId>('dashboard');
 
-  function handleValidateSampleForm() {
-    if (!readerName.trim() || !donationNotes.trim()) {
-      setShowValidationErrors(true);
-      setFeedbackMessage('');
-      return;
-    }
-    setShowValidationErrors(false);
-    setFeedbackMessage('Campos validados com sucesso no preview!');
+  // Estados locais inicializados a partir de src/data/books.json e mocks tipados.
+  const [users, setUsers] = useState<User[]>(INITIAL_USERS);
+  const [rewards, setRewards] = useState<Reward[]>(INITIAL_REWARDS);
+  const [reservations, setReservations] = useState<RewardReservation[]>([]);
+  const [transactions, setTransactions] =
+    useState<PointTransaction[]>(INITIAL_TRANSACTIONS);
+  const [donationIntents, setDonationIntents] = useState<DonationIntent[]>(
+    INITIAL_DONATION_INTENTS,
+  );
+
+  const currentUser =
+    users.find((user) => user.id === INITIAL_CURRENT_USER_ID) ?? users[0];
+
+  // RN02 (Resgate/Reserva de Brindes): Debita apenas availablePoints (mantendo totalPoints intacto),
+  // reduz o estoque em 1 e gera código de retirada presencial.
+  function handleConfirmReservation(selectedReward: Reward): RewardReservation {
+    const randomDigits = Math.floor(1000 + Math.random() * 9000);
+    const pickupCode = `RET-${randomDigits}`;
+    const nowIso = new Date().toISOString();
+
+    const newReservation: RewardReservation = {
+      id: `res-${Date.now()}`,
+      userId: currentUser.id,
+      rewardId: selectedReward.id,
+      rewardTitle: selectedReward.title,
+      pointsCost: selectedReward.pointsCost,
+      pickupCode,
+      status: 'pending',
+      createdAt: nowIso,
+    };
+
+    // Atualiza saldo disponível do leitor sem alterar totalPoints nem nível.
+    setUsers((previousUsers) =>
+      previousUsers.map((user) =>
+        user.id === currentUser.id
+          ? {
+              ...user,
+              availablePoints: Math.max(
+                0,
+                user.availablePoints - selectedReward.pointsCost,
+              ),
+            }
+          : user,
+      ),
+    );
+
+    // Reduz estoque do brinde em 1 unidade.
+    setRewards((previousRewards) =>
+      previousRewards.map((item) =>
+        item.id === selectedReward.id
+          ? { ...item, stock: Math.max(0, item.stock - 1) }
+          : item,
+      ),
+    );
+
+    // Registra a movimentação no histórico do leitor.
+    const newTransaction: PointTransaction = {
+      id: `tx-${Date.now()}`,
+      userId: currentUser.id,
+      type: 'reward_redemption',
+      points: -selectedReward.pointsCost,
+      description: `Reserva: ${selectedReward.title} (${pickupCode})`,
+      createdAt: nowIso,
+    };
+
+    setTransactions((previous) => [newTransaction, ...previous]);
+    setReservations((previous) => [newReservation, ...previous]);
+
+    return newReservation;
   }
 
-  function handleConfirmModal() {
-    setIsModalOpen(false);
-    setFeedbackMessage('Ação confirmada no Modal com sucesso!');
+  // RN03 (Intenção de Doação): Registra intenção com status 'pending' (sem crédito automático de pontos).
+  function handleSubmitDonation(payload: NewDonationPayload) {
+    const newIntent: DonationIntent = {
+      id: `don-${Date.now()}`,
+      userId: currentUser.id,
+      title: payload.title,
+      author: payload.author,
+      conditionNotes: payload.conditionNotes,
+      photoUrl: payload.photoUrl,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    setDonationIntents((previous) => [newIntent, ...previous]);
   }
 
   return (
-    <div className="min-h-screen bg-neutral text-slate-900 py-6 px-4 sm:px-6">
-      <div className="max-w-3xl mx-auto flex flex-col gap-6">
-        {/* Cabeçalho do Preview */}
-        <header className="border-b border-slate-200 pb-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary">
-            Etapa 2 • Design System
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary-dark mt-1">
-            Bibliomoedas (B$) — Catálogo de Componentes UI
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Preview Mobile-First e acessível (WCAG 2.1 AA / eMAG) para validação
-            visual e navegação por teclado.
-          </p>
-        </header>
+    <ReaderLayout
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      readerName={currentUser.name}
+      availablePoints={currentUser.availablePoints}
+    >
+      {activeTab === 'dashboard' && (
+        <ReaderDashboard
+          currentUser={currentUser}
+          users={users}
+          loans={INITIAL_LOANS}
+          books={INITIAL_BOOKS}
+          transactions={transactions}
+          onNavigateTab={setActiveTab}
+        />
+      )}
 
-        {/* 1. Botões (Button) */}
-        <Card as="section">
-          <h2 className="text-lg font-bold text-primary-dark mb-3">
-            1. Botões (Button)
-          </h2>
-          <div className="flex flex-wrap gap-3">
-            <Button variant="primary">Primário</Button>
-            <Button variant="secondary">Secundário</Button>
-            <Button variant="ghost">Fantasma (Ghost)</Button>
-            <Button variant="primary" disabled>
-              Desabilitado
-            </Button>
-          </div>
-        </Card>
+      {activeTab === 'catalog' && <BookCatalog books={INITIAL_BOOKS} />}
 
-        {/* 2. Selos de Nível e Status (Badge) */}
-        <Card as="section">
-          <h2 className="text-lg font-bold text-primary-dark mb-3">
-            2. Selos de Gamificação e Status (Badge)
-          </h2>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-slate-600 mr-1">
-                Níveis:
-              </span>
-              <Badge level="bronze">Bronze</Badge>
-              <Badge level="silver">Prata</Badge>
-              <Badge level="gold">Ouro</Badge>
-              <Badge level="diamond">Diamante</Badge>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-slate-600 mr-1">
-                Status:
-              </span>
-              <Badge status="available">Disponível</Badge>
-              <Badge status="borrowed">Emprestado</Badge>
-              <Badge status="reserved">Reservado</Badge>
-              <Badge status="overdue">Atrasado</Badge>
-            </div>
-          </div>
-        </Card>
+      {activeTab === 'rewards' && (
+        <RewardsStore
+          availablePoints={currentUser.availablePoints}
+          totalPoints={currentUser.totalPoints}
+          rewards={rewards}
+          reservations={reservations}
+          onConfirmReservation={handleConfirmReservation}
+        />
+      )}
 
-        {/* 3. Superfície Base (Card) */}
-        <Card as="section">
-          <h2 className="text-lg font-bold text-primary-dark mb-2">
-            3. Superfície Neutra (Card)
-          </h2>
-          <p className="text-sm text-slate-700">
-            Este bloco utiliza o componente <code>Card</code>: superfície branca
-            institucional com borda suave e contraste adequado para leitura.
-          </p>
-        </Card>
-
-        {/* 4. Cards de Livros Retráteis (BookCard) */}
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-bold text-primary-dark">
-            4. Card de Livro com Sinopse Retrátil (BookCard)
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {SAMPLE_BOOKS.map((sampleBook) => (
-              <BookCard key={sampleBook.id} book={sampleBook} />
-            ))}
-          </div>
-        </section>
-
-        {/* 5. Campos de Formulário (Input e Textarea) */}
-        <Card as="section">
-          <h2 className="text-lg font-bold text-primary-dark mb-3">
-            5. Formulários Acessíveis (Input e Textarea)
-          </h2>
-          <div className="flex flex-col gap-4">
-            <Input
-              label="Nome completo do leitor"
-              placeholder="Ex.: Maria Carolina de Souza"
-              required
-              value={readerName}
-              onChange={(event) => setReaderName(event.target.value)}
-              helperText="Digite seu nome como consta no cadastro da biblioteca."
-              error={
-                showValidationErrors && !readerName.trim()
-                  ? 'Informe o nome completo do leitor.'
-                  : undefined
-              }
-            />
-
-            <Textarea
-              label="Condições físicas do livro para doação"
-              placeholder="Ex.: Capa íntegra, sem grifos, rasgos ou sinais de umidade."
-              required
-              value={donationNotes}
-              onChange={(event) => setDonationNotes(event.target.value)}
-              error={
-                showValidationErrors && !donationNotes.trim()
-                  ? 'Descreva as condições físicas do exemplar.'
-                  : undefined
-              }
-            />
-
-            <Input
-              label="Código de protocolo (exemplo desabilitado)"
-              value="B$-2026-0042"
-              disabled
-            />
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button
-                type="button"
-                variant="primary"
-                onClick={handleValidateSampleForm}
-              >
-                Testar validação de campos
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setShowValidationErrors(false);
-                  setFeedbackMessage('');
-                }}
-              >
-                Limpar alertas
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        {/* 6. Janela de Confirmação (Modal) */}
-        <Card as="section">
-          <h2 className="text-lg font-bold text-primary-dark mb-2">
-            6. Janela de Confirmação (Modal)
-          </h2>
-          <p className="text-sm text-slate-700 mb-4">
-            Teste a abertura do modal, navegação com <code>Tab</code> /{' '}
-            <code>Shift + Tab</code> e fechamento com a tecla <code>Esc</code>.
-          </p>
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => setIsModalOpen(true)}
-          >
-            Abrir Modal de Confirmação
-          </Button>
-
-          {feedbackMessage && (
-            <p
-              role="status"
-              className="mt-3 text-sm font-semibold text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-md px-3 py-2"
-            >
-              {feedbackMessage}
-            </p>
+      {activeTab === 'donations' && (
+        <DonationIntentForm
+          donationIntents={donationIntents.filter(
+            (intent) => intent.userId === currentUser.id,
           )}
-        </Card>
-      </div>
+          onSubmitDonation={handleSubmitDonation}
+        />
+      )}
 
-      <Modal
-        isOpen={isModalOpen}
-        title="Confirmar reserva de brinde"
-        confirmLabel="Confirmar reserva"
-        cancelLabel="Cancelar"
-        onConfirm={handleConfirmModal}
-        onCancel={() => setIsModalOpen(false)}
-      >
-        <p>
-          Deseja utilizar <strong>B$ 30</strong> do seu saldo disponível para
-          reservar o brinde <strong>Ecobag Leitor Nina Silva</strong> para
-          retirada presencial no balcão?
-        </p>
-      </Modal>
-    </div>
+      {activeTab === 'how-it-works' && <HowItWorks />}
+    </ReaderLayout>
   );
 }
 
