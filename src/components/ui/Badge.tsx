@@ -1,4 +1,5 @@
 import React from 'react';
+import { Trophy } from 'lucide-react';
 
 export type BadgeLevel = 'bronze' | 'silver' | 'gold' | 'diamond';
 export type BadgeStatus =
@@ -32,7 +33,7 @@ export function Badge({ level, status, children }: BadgeProps) {
     color = {
       available: 'bg-success text-slate-900',
       borrowed: 'bg-warning text-slate-900',
-      reserved: 'bg-error text-white',
+      reserved: 'bg-[#FFD700] text-slate-900',
       active: 'bg-primary text-white',
       returned: 'bg-success text-slate-900',
       overdue: 'bg-error text-white',
@@ -43,22 +44,8 @@ export function Badge({ level, status, children }: BadgeProps) {
       className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold ${color}`}
       aria-label={level || status}
     >
-      {level && <TrophyIcon />}
+      {level && <Trophy size={14} aria-hidden="true" />}
       {children}
     </span>
-  );
-}
-
-function TrophyIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      fill="currentColor"
-      viewBox="0 0 20 20"
-      aria-hidden="true"
-    >
-      <path d="M6 2a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1H6zm9 3V3a3 3 0 0 0-3-3H8a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3h4a3 3 0 0 0 3-3z" />
-    </svg>
   );
 }
