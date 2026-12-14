@@ -1,17 +1,16 @@
-import { useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import type React from 'react';
 import {
-  Camera,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   HeartHandshake,
-  Trash2,
 } from 'lucide-react';
 import type { DonationIntent } from '../../types/library';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { ImagePicker } from '../ui/ImagePicker';
 import { Input } from '../ui/Input';
 import { Textarea } from '../ui/Textarea';
 
@@ -81,15 +80,10 @@ export function DonationIntentForm({
   const [author, setAuthor] = useState<string>('');
   const [conditionNotes, setConditionNotes] = useState<string>('');
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string>('');
-  const [photoFileName, setPhotoFileName] = useState<string>('');
-  const [photoReadError, setPhotoReadError] = useState<string>('');
 
   // Controla exibição dos erros de validação e feedback de sucesso.
   const [attemptedSubmit, setAttemptedSubmit] = useState<boolean>(false);
   const [submittedTitle, setSubmittedTitle] = useState<string>('');
-
-  const fileInputId = useId();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const allCriteriaChecked = SCREENING_CRITERIA.every(
     (item) => checkedCriteria[item.id],
@@ -102,45 +96,6 @@ export function DonationIntentForm({
     }));
   }
 
-  // Lê o arquivo de imagem selecionado e gera preview imediato antes do envio.
-  function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-
-    if (!file.type.startsWith('image/')) {
-      setPhotoReadError(
-        'Selecione um arquivo de imagem válido (JPG, PNG ou WEBP).',
-      );
-      setPhotoPreviewUrl('');
-      setPhotoFileName('');
-      return;
-    }
-
-    setPhotoReadError('');
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setPhotoPreviewUrl(reader.result);
-        setPhotoFileName(file.name);
-      }
-    };
-    reader.onerror = () => {
-      setPhotoReadError('Não foi possível carregar a pré-visualização da foto.');
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleRemovePhoto() {
-    setPhotoPreviewUrl('');
-    setPhotoFileName('');
-    setPhotoReadError('');
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  }
-
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttemptedSubmit(true);
@@ -151,8 +106,7 @@ export function DonationIntentForm({
       title.trim().length > 0 &&
       author.trim().length > 0 &&
       conditionNotes.trim().length > 0 &&
-      photoPreviewUrl.length > 0 &&
-      !photoReadError;
+      photoPreviewUrl.trim().length > 0;
 
     if (!isFormValid) {
       return;
@@ -163,7 +117,7 @@ export function DonationIntentForm({
       title: cleanTitle,
       author: author.trim(),
       conditionNotes: conditionNotes.trim(),
-      photoUrl: photoPreviewUrl,
+      photoUrl: photoPreviewUrl.trim(),
     });
 
     // Limpa os campos após envio bem-sucedido e exibe mensagem clara de confirmação.
@@ -177,14 +131,8 @@ export function DonationIntentForm({
     setTitle('');
     setAuthor('');
     setConditionNotes('');
-    handleRemovePhoto();
+    setPhotoPreviewUrl('');
   }
-
-  const photoValidationError =
-    photoReadError ||
-    (attemptedSubmit && !photoPreviewUrl
-      ? 'Anexe uma foto nítida das condições físicas do livro.'
-      : '');
 
   return (
     <div className="flex flex-col gap-6">
@@ -340,72 +288,19 @@ export function DonationIntentForm({
             }
           />
 
-          {/* Upload de foto com <label> explícito e preview imediato */}
-          <div className="flex flex-col gap-2">
-            <label
-              htmlFor={fileInputId}
-              className="text-sm font-semibold text-slate-900 flex items-center flex-wrap gap-1"
-            >
-              <span>Foto do livro (capa e estado físico)</span>
-              <span className="text-red-700 text-xs font-semibold">
-                * (obrigatório)
-              </span>
-            </label>
-
-            <input
-              ref={fileInputRef}
-              id={fileInputId}
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoChange}
-              aria-invalid={Boolean(photoValidationError)}
-              className="block w-full min-h-[44px] text-xs sm:text-sm text-slate-700 file:mr-3 file:min-h-[44px] file:px-4 file:py-2 file:rounded-md file:border-0 file:text-xs sm:file:text-sm file:font-semibold file:bg-primary file:text-white hover:file:bg-accent file:cursor-pointer border border-slate-300 rounded-md bg-neutral p-1.5"
-            />
-
-            {photoValidationError && (
-              <p role="alert" className="text-xs font-semibold text-red-700">
-                {photoValidationError}
-              </p>
-            )}
-
-            {/* Preview imediato da imagem antes do envio */}
-            {photoPreviewUrl && (
-              <div className="mt-2 bg-neutral border border-slate-200 rounded-lg p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={photoPreviewUrl}
-                    alt="Pré-visualização da foto do livro anexado para doação"
-                    className="w-20 h-24 object-cover rounded-md border border-slate-300 bg-white shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <Camera
-                        size={14}
-                        aria-hidden="true"
-                        className="text-primary shrink-0"
-                      />
-                      <span>Pré-visualização pronta para envio</span>
-                    </p>
-                    <p className="text-xs text-slate-600 truncate mt-0.5">
-                      {photoFileName}
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handleRemovePhoto}
-                  className="w-full md:w-auto"
-                >
-                  <span className="inline-flex items-center justify-center gap-1.5 text-xs">
-                    <Trash2 size={15} aria-hidden="true" />
-                    <span>Remover foto</span>
-                  </span>
-                </Button>
-              </div>
-            )}
-          </div>
+          <ImagePicker
+            label="Foto do livro (capa e estado físico)"
+            required
+            aspectRatio="2/3"
+            value={photoPreviewUrl}
+            onChange={setPhotoPreviewUrl}
+            error={
+              attemptedSubmit && !photoPreviewUrl.trim()
+                ? 'Anexe uma foto nítida das condições físicas do livro.'
+                : undefined
+            }
+            previewAlt="Pré-visualização da foto do livro anexado para doação"
+          />
 
           <div className="pt-2 border-t border-slate-100 flex flex-col md:flex-row md:justify-end">
             <Button
@@ -439,11 +334,14 @@ export function DonationIntentForm({
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {intent.photoUrl && (
-                      <img
-                        src={intent.photoUrl}
-                        alt={`Foto enviada do livro ${intent.title}`}
-                        className="w-12 h-14 object-cover rounded border border-slate-300 shrink-0"
-                      />
+                      <div className="w-12 aspect-[2/3] overflow-hidden rounded border border-slate-300 bg-neutral shrink-0">
+                        <img
+                          src={intent.photoUrl}
+                          alt={`Foto enviada do livro ${intent.title}`}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
                     )}
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 truncate">

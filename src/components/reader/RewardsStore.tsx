@@ -37,6 +37,10 @@ export function RewardsStore({
   // Armazena a última reserva recém-confirmada para exibir destaque imediato do código gerado.
   const [latestReservation, setLatestReservation] =
     useState<RewardReservation | null>(null);
+  // Controla fallback ao ícone Gift caso uma URL de imagem de brinde falhe ao carregar.
+  const [failedImageById, setFailedImageById] = useState<
+    Record<string, string>
+  >({});
 
   function handleConfirmModal() {
     if (!selectedReward) {
@@ -125,23 +129,50 @@ export function RewardsStore({
             const hasInsufficientPoints = availablePoints < reward.pointsCost;
             const isDisabled = isOutOfStock || hasInsufficientPoints;
             const missingPoints = reward.pointsCost - availablePoints;
+            const hasValidImage =
+              Boolean(reward.imageUrl && reward.imageUrl.trim()) &&
+              failedImageById[reward.id] !== reward.imageUrl;
 
             return (
               <Card
                 key={reward.id}
                 as="article"
-                className="flex flex-col justify-between gap-4"
+                className="group flex flex-col justify-between gap-4"
               >
                 <div className="flex flex-col gap-3">
-                  {/* Cabeçalho do card com ícone e custo em B$ */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="w-10 h-10 rounded-lg bg-neutral border border-slate-200 text-primary flex items-center justify-center">
-                      <Gift size={20} aria-hidden="true" />
+                  {hasValidImage ? (
+                    <>
+                      <div className="w-full aspect-[4/3] overflow-hidden rounded-md border border-slate-200 bg-neutral">
+                        <img
+                          src={reward.imageUrl}
+                          alt={`Imagem do brinde ${reward.title}`}
+                          loading="lazy"
+                          onError={() =>
+                            setFailedImageById((previous) => ({
+                              ...previous,
+                              [reward.id]: reward.imageUrl,
+                            }))
+                          }
+                          className="w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-300"
+                        />
+                      </div>
+                      <div className="flex items-center justify-end">
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-extrabold bg-primary-dark text-white">
+                          B$ {reward.pointsCost}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    /* Cabeçalho padrão com ícone Gift e custo em B$ */
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="w-10 h-10 rounded-lg bg-neutral border border-slate-200 text-primary flex items-center justify-center">
+                        <Gift size={20} aria-hidden="true" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-extrabold bg-primary-dark text-white">
+                        B$ {reward.pointsCost}
+                      </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-extrabold bg-primary-dark text-white">
-                      B$ {reward.pointsCost}
-                    </span>
-                  </div>
+                  )}
 
                   <div>
                     <h2 className="text-base font-bold text-slate-900 leading-snug">

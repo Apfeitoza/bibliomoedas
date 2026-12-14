@@ -12,6 +12,7 @@ import type { Book } from '../../types/library';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { ImagePicker } from '../ui/ImagePicker';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import { Select, type SelectOption } from '../ui/Select';
@@ -26,6 +27,7 @@ export interface BookFormValues {
   category: string;
   synopsis: string;
   status: Book['status'];
+  coverUrl: string;
 }
 
 // Propriedades da aba Acervo (CRUD de Livros) do Painel da Biblioteca.
@@ -56,6 +58,7 @@ const EMPTY_FORM: BookFormValues = {
   category: '',
   synopsis: '',
   status: 'available',
+  coverUrl: '',
 };
 
 /**
@@ -113,6 +116,7 @@ export function BookCatalogManager({
       category: book.category,
       synopsis: book.synopsis,
       status: book.status,
+      coverUrl: book.coverUrl ?? '',
     });
     formHeadingRef.current?.scrollIntoView({ behavior: 'smooth' });
     formHeadingRef.current?.focus();
@@ -148,6 +152,7 @@ export function BookCatalogManager({
       category: formValues.category.trim(),
       synopsis: formValues.synopsis.trim(),
       status: formValues.status,
+      coverUrl: formValues.coverUrl.trim(),
     };
 
     if (editingBookId) {
@@ -354,6 +359,18 @@ export function BookCatalogManager({
               attemptedSubmit && !formValues.synopsis.trim()
                 ? 'Informe a sinopse do livro.'
                 : undefined
+            }
+          />
+
+          <ImagePicker
+            label="Capa do livro"
+            aspectRatio="2/3"
+            value={formValues.coverUrl}
+            onChange={(nextUrl) => handleFieldChange('coverUrl', nextUrl)}
+            previewAlt={
+              formValues.title
+                ? `Pré-visualização da capa do livro ${formValues.title}`
+                : 'Pré-visualização da capa do livro'
             }
           />
 

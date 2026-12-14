@@ -25,9 +25,15 @@ const STATUS_LABELS: Record<Book['status'], string> = {
 export function BookCard({ book, defaultExpanded = false }: BookCardProps) {
   // Controla se a área da sinopse está aberta ou recolhida.
   const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
+  // Armazena URL que falhou ao carregar para manter o layout limpo de fallback.
+  const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
 
   // Gera ID único para vincular o botão à região da sinopse via aria-controls.
   const synopsisRegionId = useId();
+
+  const hasValidCover =
+    Boolean(book.coverUrl && book.coverUrl.trim()) &&
+    failedCoverUrl !== book.coverUrl;
 
   function handleToggle() {
     setIsExpanded((previous) => !previous);
@@ -50,33 +56,49 @@ export function BookCard({ book, defaultExpanded = false }: BookCardProps) {
     <Card
       as="article"
       onClick={handleCardClick}
-      className="cursor-pointer transition-colors hover:border-accent/60"
+      className="group cursor-pointer transition-colors hover:border-accent/60"
     >
       <div className="flex flex-col gap-3">
-        {/* Cabeçalho com categoria, tombo e badge de status */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-neutral px-2.5 py-1 rounded-md border border-slate-200">
-            <BookOpen
-              size={14}
-              aria-hidden="true"
-              className="text-primary shrink-0"
-            />
-            <span>
-              {book.category} • Tombo {book.tombo}
-            </span>
-          </span>
-          <Badge status={book.status}>{STATUS_LABELS[book.status]}</Badge>
-        </div>
+        <div className={hasValidCover ? 'flex items-start gap-3.5' : ''}>
+          {hasValidCover && (
+            <div className="w-20 sm:w-24 aspect-[2/3] shrink-0 overflow-hidden rounded-md border border-slate-200 bg-neutral">
+              <img
+                src={book.coverUrl}
+                alt={`Capa do livro ${book.title}`}
+                loading="lazy"
+                onError={() => setFailedCoverUrl(book.coverUrl)}
+                className="w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-300"
+              />
+            </div>
+          )}
 
-        {/* Informações essenciais do livro */}
-        <div>
-          <h3 className="text-base sm:text-lg font-bold text-primary-dark leading-snug">
-            {book.title}
-          </h3>
-          <p className="text-sm text-slate-700 mt-0.5">{book.author}</p>
-          <p className="text-xs text-slate-500 mt-1">
-            Classificação: {book.classificationCode}
-          </p>
+          <div className="flex-1 min-w-0 flex flex-col gap-3">
+            {/* Cabeçalho com categoria, tombo e badge de status */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-neutral px-2.5 py-1 rounded-md border border-slate-200">
+                <BookOpen
+                  size={14}
+                  aria-hidden="true"
+                  className="text-primary shrink-0"
+                />
+                <span>
+                  {book.category} • Tombo {book.tombo}
+                </span>
+              </span>
+              <Badge status={book.status}>{STATUS_LABELS[book.status]}</Badge>
+            </div>
+
+            {/* Informações essenciais do livro */}
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-primary-dark leading-snug">
+                {book.title}
+              </h3>
+              <p className="text-sm text-slate-700 mt-0.5">{book.author}</p>
+              <p className="text-xs text-slate-500 mt-1">
+                Classificação: {book.classificationCode}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Botão acessível via teclado para expandir/recolher a sinopse */}

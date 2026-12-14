@@ -13,6 +13,7 @@ import type { Reward, RewardReservation, User } from '../../types/library';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { ImagePicker } from '../ui/ImagePicker';
 import { Input } from '../ui/Input';
 import { Textarea } from '../ui/Textarea';
 
@@ -22,6 +23,7 @@ export interface NewRewardPayload {
   description: string;
   pointsCost: number;
   stock: number;
+  imageUrl: string;
 }
 
 // Propriedades da aba Reservas e Brindes do Painel da Biblioteca.
@@ -59,6 +61,7 @@ export function RewardsManager({
   const [pointsCost, setPointsCost] = useState<string>('');
   const [stock, setStock] = useState<string>('');
   const [description, setDescription] = useState<string>('');
+  const [imageUrl, setImageUrl] = useState<string>('');
   const [attemptedSubmit, setAttemptedSubmit] = useState<boolean>(false);
 
   // Feedback anunciado via aria-live após baixas, ajustes de estoque ou novos cadastros.
@@ -109,6 +112,7 @@ export function RewardsManager({
       description: description.trim(),
       pointsCost: parsedCost,
       stock: parsedStock,
+      imageUrl: imageUrl.trim(),
     });
 
     setFeedbackMessage(
@@ -119,6 +123,7 @@ export function RewardsManager({
     setPointsCost('');
     setStock('');
     setDescription('');
+    setImageUrl('');
   }
 
   return (
@@ -354,6 +359,18 @@ export function RewardsManager({
               attemptedSubmit && !description.trim()
                 ? 'Descreva o brinde para os leitores.'
                 : undefined
+            }
+          />
+
+          <ImagePicker
+            label="Foto do brinde"
+            aspectRatio="4/3"
+            value={imageUrl}
+            onChange={setImageUrl}
+            previewAlt={
+              title
+                ? `Pré-visualização do brinde ${title}`
+                : 'Pré-visualização do brinde'
             }
           />
 

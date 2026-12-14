@@ -64,6 +64,10 @@ export function DonationQueue({
 
   // Mensagem de feedback acessível anunciada após aprovar ou rejeitar.
   const [feedbackMessage, setFeedbackMessage] = useState<string>('');
+  // Armazena URLs de fotos que falharam no carregamento para acionar o fallback visual.
+  const [failedPhotoById, setFailedPhotoById] = useState<
+    Record<string, string>
+  >({});
 
   const pendingIntents = donationIntents.filter(
     (intent) => intent.status === 'pending',
@@ -162,6 +166,9 @@ export function DonationQueue({
               const donor = users.find((user) => user.id === intent.userId);
               const pointsSelectId = `donation-points-${intent.id}`;
               const currentPoints = getSelectedPoints(intent.id);
+              const hasValidPhoto =
+                Boolean(intent.photoUrl && intent.photoUrl.trim()) &&
+                failedPhotoById[intent.id] !== intent.photoUrl;
 
               return (
                 <Card
@@ -169,19 +176,28 @@ export function DonationQueue({
                   as="article"
                   className="border-l-4 border-l-gold flex flex-col gap-4"
                 >
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    {/* Preview da foto anexada ou fallback visual acessível */}
-                    {intent.photoUrl ? (
-                      <img
-                        src={intent.photoUrl}
-                        alt={`Foto anexada do exemplar ${intent.title}`}
-                        className="w-full sm:w-28 h-40 sm:h-36 object-cover rounded-md border border-slate-300 bg-neutral shrink-0"
-                      />
+                  <div className="flex flex-col sm:flex-row items-start gap-4">
+                    {/* Preview da foto anexada em proporção 2/3 ou fallback visual acessível */}
+                    {hasValidPhoto ? (
+                      <div className="w-28 sm:w-32 aspect-[2/3] shrink-0 overflow-hidden rounded-md border border-slate-300 bg-neutral">
+                        <img
+                          src={intent.photoUrl}
+                          alt={`Foto anexada do exemplar ${intent.title}`}
+                          loading="lazy"
+                          onError={() =>
+                            setFailedPhotoById((previous) => ({
+                              ...previous,
+                              [intent.id]: intent.photoUrl,
+                            }))
+                          }
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
                     ) : (
                       <div
                         role="img"
                         aria-label={`Sem foto anexada para o livro ${intent.title}`}
-                        className="w-full sm:w-28 h-32 sm:h-36 rounded-md border border-dashed border-slate-300 bg-neutral flex flex-col items-center justify-center p-3 text-slate-500 shrink-0"
+                        className="w-28 sm:w-32 aspect-[2/3] rounded-md border border-dashed border-slate-300 bg-neutral flex flex-col items-center justify-center p-3 text-slate-500 shrink-0"
                       >
                         <ImageOff size={24} aria-hidden="true" />
                         <span className="text-[11px] font-medium text-center mt-1.5">

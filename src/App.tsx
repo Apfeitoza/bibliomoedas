@@ -297,7 +297,7 @@ export function App() {
       description: payload.description,
       pointsCost: payload.pointsCost,
       stock: payload.stock,
-      imageUrl: '',
+      imageUrl: payload.imageUrl,
     };
 
     setRewards((previous) => [...previous, newReward]);
@@ -307,7 +307,6 @@ export function App() {
   function handleCreateBook(values: BookFormValues) {
     const newBook: Book = {
       id: `bk-${Date.now()}`,
-      coverUrl: '',
       ...values,
     };
 
