@@ -88,6 +88,8 @@ export interface DonationIntent {
   conditionNotes: string;
   photoUrl: string;
   status: 'pending' | 'approved' | 'rejected';
+  awardedPoints?: number;
+  rejectionReason?: string;
   createdAt: string;
 }
 
@@ -147,3 +149,11 @@ export type ReaderTabId =
   | 'how-it-works';
 
 // ReaderTabId define os identificadores das abas de navegação da Visão do Leitor.
+
+export type AdminTabId = 'donations' | 'returns' | 'rewards' | 'catalog';
+
+// AdminTabId define os identificadores das 4 abas do Painel da Biblioteca (Administrador).
+
+export type AppViewMode = 'reader' | 'admin';
+
+// AppViewMode controla a alternância desacoplada entre Visão do Leitor e Painel da Biblioteca.

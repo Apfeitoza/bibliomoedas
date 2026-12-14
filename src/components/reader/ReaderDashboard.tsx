@@ -244,8 +244,9 @@ export function ReaderDashboard({
                 type="button"
                 variant="secondary"
                 onClick={() => onNavigateTab('rewards')}
+                className="w-full md:w-auto"
               >
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center justify-center gap-1.5">
                   <span>Trocar por brindes</span>
                   <ArrowUpRight size={16} aria-hidden="true" />
                 </span>
@@ -298,12 +299,13 @@ export function ReaderDashboard({
         </div>
 
         {activeReaderLoans.length === 0 ? (
-          <div className="bg-neutral rounded-md p-4 border border-slate-200 text-sm text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-neutral rounded-md p-4 border border-slate-200 text-sm text-slate-600 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <p>Você não possui empréstimos ativos no momento.</p>
             <Button
               type="button"
               variant="secondary"
               onClick={() => onNavigateTab('catalog')}
+              className="w-full md:w-auto"
             >
               Explorar catálogo
             </Button>
@@ -499,8 +501,9 @@ export function ReaderDashboard({
                 type="button"
                 variant="secondary"
                 onClick={handleCopyAppLink}
+                className="w-full md:w-auto"
               >
-                <span className="inline-flex items-center gap-1.5 text-xs">
+                <span className="inline-flex items-center justify-center gap-1.5 text-xs">
                   {copiedLink ? (
                     <>
                       <Check size={15} aria-hidden="true" />

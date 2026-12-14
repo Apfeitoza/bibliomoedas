@@ -299,7 +299,7 @@ export function DonationIntentForm({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
             <Input
               label="Título do livro"
               placeholder="Ex.: Vidas Secas"
@@ -370,7 +370,7 @@ export function DonationIntentForm({
 
             {/* Preview imediato da imagem antes do envio */}
             {photoPreviewUrl && (
-              <div className="mt-2 bg-neutral border border-slate-200 rounded-lg p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="mt-2 bg-neutral border border-slate-200 rounded-lg p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={photoPreviewUrl}
@@ -396,8 +396,9 @@ export function DonationIntentForm({
                   type="button"
                   variant="secondary"
                   onClick={handleRemovePhoto}
+                  className="w-full md:w-auto"
                 >
-                  <span className="inline-flex items-center gap-1.5 text-xs">
+                  <span className="inline-flex items-center justify-center gap-1.5 text-xs">
                     <Trash2 size={15} aria-hidden="true" />
                     <span>Remover foto</span>
                   </span>
@@ -406,8 +407,12 @@ export function DonationIntentForm({
             )}
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex justify-end">
-            <Button type="submit" variant="primary">
+          <div className="pt-2 border-t border-slate-100 flex flex-col md:flex-row md:justify-end">
+            <Button
+              type="submit"
+              variant="primary"
+              className="w-full md:w-auto"
+            >
               Enviar intenção de doação
             </Button>
           </div>
@@ -447,6 +452,18 @@ export function DonationIntentForm({
                       <p className="text-xs text-slate-600 truncate">
                         {intent.author} • {intent.conditionNotes}
                       </p>
+                      {intent.status === 'approved' &&
+                        typeof intent.awardedPoints === 'number' && (
+                          <p className="text-xs font-semibold text-emerald-800 mt-0.5">
+                            Crédito recebido: +B$ {intent.awardedPoints}
+                          </p>
+                        )}
+                      {intent.status === 'rejected' &&
+                        intent.rejectionReason && (
+                          <p className="text-xs font-semibold text-red-700 mt-0.5">
+                            Motivo: {intent.rejectionReason}
+                          </p>
+                        )}
                     </div>
                   </div>
                   <div className="shrink-0">

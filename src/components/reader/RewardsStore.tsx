@@ -209,14 +209,29 @@ export function RewardsStore({
                     {reservation.rewardTitle}
                   </p>
                   <p className="text-xs text-slate-600">
-                    Debitado: B$ {reservation.pointsCost} • Aguardando retirada
-                    presencial
+                    Debitado: B$ {reservation.pointsCost} •{' '}
+                    {reservation.status === 'picked_up'
+                      ? 'Retirada confirmada no balcão'
+                      : 'Aguardando retirada presencial'}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 font-mono text-sm font-bold bg-neutral border border-slate-300 text-primary-dark px-3 py-1.5 rounded-md self-start sm:self-auto">
-                  <Ticket size={15} aria-hidden="true" />
-                  <span>{reservation.pickupCode}</span>
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    status={
+                      reservation.status === 'picked_up'
+                        ? 'available'
+                        : 'reserved'
+                    }
+                  >
+                    {reservation.status === 'picked_up'
+                      ? 'Retirado'
+                      : 'Aguardando retirada'}
+                  </Badge>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-sm font-bold bg-neutral border border-slate-300 text-primary-dark px-3 py-1.5 rounded-md">
+                    <Ticket size={15} aria-hidden="true" />
+                    <span>{reservation.pickupCode}</span>
+                  </span>
+                </div>
               </li>
             ))}
           </ul>

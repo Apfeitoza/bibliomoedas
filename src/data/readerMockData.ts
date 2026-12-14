@@ -5,6 +5,7 @@ import type {
   Loan,
   PointTransaction,
   Reward,
+  RewardReservation,
   User,
 } from '../types/library';
 
@@ -168,8 +169,8 @@ export const INITIAL_USERS: User[] = [
     name: 'Lucas Ferreira Lima',
     email: 'lucas.lima@email.com',
     role: 'reader',
-    totalPoints: 80,
-    availablePoints: 80,
+    totalPoints: 95,
+    availablePoints: 95,
     level: 'silver',
     createdAt: '2026-10-02T11:20:00Z',
   },
@@ -202,6 +203,14 @@ export const INITIAL_LOANS: Loan[] = [
     borrowedAt: '2026-12-09T10:30:00Z',
     dueDate: '2026-12-23T18:00:00Z',
     status: 'active',
+  },
+  {
+    id: 'loan-003',
+    userId: '33333333-3333-3333-3333-333333333333',
+    bookId: 'bk-003',
+    borrowedAt: '2026-11-25T11:00:00Z',
+    dueDate: '2026-12-09T18:00:00Z',
+    status: 'overdue',
   },
 ];
 
@@ -282,7 +291,7 @@ export const INITIAL_TRANSACTIONS: PointTransaction[] = [
   },
 ];
 
-// Intenções de doação iniciais do leitor atual para visualização de acompanhamento (RN03).
+// Intenções de doação iniciais para demonstração da fila de triagem (RN03).
 export const INITIAL_DONATION_INTENTS: DonationIntent[] = [
   {
     id: 'don-001',
@@ -293,5 +302,29 @@ export const INITIAL_DONATION_INTENTS: DonationIntent[] = [
     photoUrl: '',
     status: 'pending',
     createdAt: '2026-12-08T13:20:00Z',
+  },
+  {
+    id: 'don-002',
+    userId: '33333333-3333-3333-3333-333333333333',
+    title: 'Memórias de um Sargento de Milícias',
+    author: 'Manuel Antônio de Almeida',
+    conditionNotes: 'Edição brochura em ótimo estado, miolo firme e sem manchas.',
+    photoUrl: '',
+    status: 'pending',
+    createdAt: '2026-12-10T15:45:00Z',
+  },
+];
+
+// Reserva inicial pendente de retirada no balcão (coerente com a transação tx-002).
+export const INITIAL_RESERVATIONS: RewardReservation[] = [
+  {
+    id: 'res-001',
+    userId: INITIAL_CURRENT_USER_ID,
+    rewardId: 'rw-002',
+    rewardTitle: 'Ecobag Literária em Algodão Cru',
+    pointsCost: 50,
+    pickupCode: 'RET-4821',
+    status: 'pending',
+    createdAt: '2026-11-28T11:10:00Z',
   },
 ];

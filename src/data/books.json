@@ -29,7 +29,7 @@
     "author": "Autor do Exemplar",
     "synopsis": "Sinopse obtida na consulta da Google Books API ou preenchida manualmente quando não houver retorno na API.",
     "category": "Literatura",
-    "status": "reserved",
+    "status": "borrowed",
     "coverUrl": "https://books.google.com/books/content?id=EXEMPLO3&printsec=frontcover&img=1&zoom=1"
   }
 ]

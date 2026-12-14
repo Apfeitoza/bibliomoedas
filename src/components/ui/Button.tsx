@@ -15,6 +15,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({
   variant = 'primary',
   disabled,
+  className = '',
   children,
   ...props
 }: ButtonProps) {
@@ -29,9 +30,14 @@ export function Button({
   const disabledStyle = 'opacity-50 cursor-not-allowed';
   return (
     <button
-      className={[base, variants[variant], disabled ? disabledStyle : ''].join(
-        ' ',
-      )}
+      className={[
+        base,
+        variants[variant],
+        disabled ? disabledStyle : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       disabled={disabled}
       {...props}
     >

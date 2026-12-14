@@ -7,12 +7,15 @@ import {
   HelpCircle,
   LayoutDashboard,
 } from 'lucide-react';
-import type { ReaderTabId } from '../../types/library';
+import type { AppViewMode, ReaderTabId } from '../../types/library';
+import { ProfileSwitcher } from './ProfileSwitcher';
 
 // Propriedades do layout principal da Visão do Leitor.
 export interface ReaderLayoutProps {
   activeTab: ReaderTabId;
   onTabChange: (tab: ReaderTabId) => void;
+  viewMode: AppViewMode;
+  onViewModeChange: (mode: AppViewMode) => void;
   readerName: string;
   availablePoints: number;
   children: React.ReactNode;
@@ -65,6 +68,8 @@ const NAVIGATION_ITEMS: NavigationItem[] = [
 export function ReaderLayout({
   activeTab,
   onTabChange,
+  viewMode,
+  onViewModeChange,
   readerName,
   availablePoints,
   children,
@@ -81,7 +86,7 @@ export function ReaderLayout({
 
       {/* Cabeçalho Institucional */}
       <header className="bg-primary-dark text-white shadow-sm">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center shrink-0">
               <BookOpen size={22} aria-hidden="true" />
@@ -96,15 +101,22 @@ export function ReaderLayout({
             </div>
           </div>
 
-          {/* Resumo rápido de saldo disponível no topo */}
-          <div
-            className="flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-3 py-1.5 shrink-0"
-            aria-label={`Saldo disponível de ${readerName}: ${availablePoints} Bibliomoedas`}
-          >
-            <Coins size={16} aria-hidden="true" className="text-gold shrink-0" />
-            <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
-              B$ {availablePoints}
-            </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Resumo rápido de saldo disponível no topo */}
+            <div
+              className="flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-3 py-1.5 shrink-0"
+              aria-label={`Saldo disponível de ${readerName}: ${availablePoints} Bibliomoedas`}
+            >
+              <Coins size={16} aria-hidden="true" className="text-gold shrink-0" />
+              <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
+                B$ {availablePoints}
+              </span>
+            </div>
+
+            <ProfileSwitcher
+              viewMode={viewMode}
+              onViewModeChange={onViewModeChange}
+            />
           </div>
         </div>
 

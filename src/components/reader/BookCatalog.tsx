@@ -1,10 +1,11 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FilterX, Search } from 'lucide-react';
 import type { Book } from '../../types/library';
 import { BookCard } from '../ui/BookCard';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Input } from '../ui/Input';
+import { Select, type SelectOption } from '../ui/Select';
 
 // Propriedades do Catálogo de Livros: recebe a lista de exemplares disponíveis/emprestados/reservados.
 export interface BookCatalogProps {
@@ -21,14 +22,24 @@ export function BookCatalog({ books }: BookCatalogProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
 
-  const categorySelectId = useId();
-  const statusSelectId = useId();
-
   // Extrai categorias únicas em ordem alfabética a partir da lista de livros.
-  const categories = useMemo(() => {
+  const categoryOptions = useMemo<SelectOption[]>(() => {
     const unique = Array.from(new Set(books.map((book) => book.category)));
-    return unique.sort((first, second) => first.localeCompare(second, 'pt-BR'));
+    const sorted = unique.sort((first, second) =>
+      first.localeCompare(second, 'pt-BR'),
+    );
+    return [
+      { value: 'all', label: 'Todas as categorias' },
+      ...sorted.map((category) => ({ value: category, label: category })),
+    ];
   }, [books]);
+
+  const statusOptions: SelectOption[] = [
+    { value: 'all', label: 'Todos os status' },
+    { value: 'available', label: 'Disponível' },
+    { value: 'borrowed', label: 'Emprestado' },
+    { value: 'reserved', label: 'Reservado' },
+  ];
 
   // Filtra os livros combinando termo de busca (título ou autor), categoria e status.
   const filteredBooks = useMemo(() => {
@@ -87,51 +98,27 @@ export function BookCatalog({ books }: BookCatalogProps) {
             />
           </div>
 
-          <div className="md:col-span-3 flex flex-col gap-1.5">
-            <label
-              htmlFor={categorySelectId}
-              className="text-sm font-semibold text-slate-900"
-            >
-              Categoria
-            </label>
-            <select
-              id={categorySelectId}
+          <div className="md:col-span-3">
+            <Select
+              label="Categoria"
+              options={categoryOptions}
               value={selectedCategory}
-              onChange={(event) => setSelectedCategory(event.target.value)}
-              className="w-full min-h-[44px] rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:border-accent focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
-            >
-              <option value="all">Todas as categorias</option>
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedCategory}
+            />
           </div>
 
-          <div className="md:col-span-3 flex flex-col gap-1.5">
-            <label
-              htmlFor={statusSelectId}
-              className="text-sm font-semibold text-slate-900"
-            >
-              Disponibilidade
-            </label>
-            <select
-              id={statusSelectId}
+          <div className="md:col-span-3">
+            <Select
+              label="Disponibilidade"
+              options={statusOptions}
               value={selectedStatus}
-              onChange={(event) => setSelectedStatus(event.target.value)}
-              className="w-full min-h-[44px] rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:border-accent focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
-            >
-              <option value="all">Todos os status</option>
-              <option value="available">Disponível</option>
-              <option value="borrowed">Emprestado</option>
-              <option value="reserved">Reservado</option>
-            </select>
+              onChange={setSelectedStatus}
+            />
           </div>
         </div>
 
         {/* Resumo de resultados e botão para limpar filtros */}
-        <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-4 pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <p
             aria-live="polite"
             className="text-xs sm:text-sm font-medium text-slate-600 inline-flex items-center gap-1.5"
@@ -148,8 +135,9 @@ export function BookCatalog({ books }: BookCatalogProps) {
               type="button"
               variant="ghost"
               onClick={handleResetFilters}
+              className="w-full md:w-auto"
             >
-              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm">
+              <span className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm">
                 <FilterX size={16} aria-hidden="true" />
                 <span>Limpar filtros</span>
               </span>
@@ -172,6 +160,7 @@ export function BookCatalog({ books }: BookCatalogProps) {
             type="button"
             variant="secondary"
             onClick={handleResetFilters}
+            className="w-full md:w-auto"
           >
             Ver todos os livros
           </Button>
