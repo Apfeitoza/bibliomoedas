@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, Loader2, X } from 'lucide-react';
 import type {
   AdminTabId,
   AppViewMode,
@@ -21,6 +22,20 @@ import {
   INITIAL_TRANSACTIONS,
   INITIAL_USERS,
 } from './data/readerMockData';
+import {
+  approveDonationIntentRecord,
+  confirmLoanReturnRecord,
+  confirmReservationPickupRecord,
+  createBookRecord,
+  createDonationIntentRecord,
+  createRewardRecord,
+  deleteBookRecord,
+  fetchInitialLibraryData,
+  persistRewardReservation,
+  rejectDonationIntentRecord,
+  updateBookRecord,
+  updateRewardStockRecord,
+} from './services/libraryService';
 import { calculateReaderLevel } from './utils/points';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { ReaderLayout } from './components/layout/ReaderLayout';
@@ -50,14 +65,18 @@ import { ReaderDashboard } from './components/reader/ReaderDashboard';
 import { RewardsStore } from './components/reader/RewardsStore';
 
 /**
- * Aplicação principal — Visão do Leitor e Painel da Biblioteca com estado compartilhado.
- * Toda ação administrativa reflete imediatamente no saldo, nível, histórico e catálogo do leitor.
+ * Aplicação principal — Visão do Leitor e Painel da Biblioteca integrados ao Supabase
+ * (com fallback seguro para dados locais quando variáveis de ambiente não estão definidas).
  */
 export function App() {
   // Controla a alternância entre "Visão do Leitor" e "Painel da Biblioteca" e suas respectivas abas.
   const [viewMode, setViewMode] = useState<AppViewMode>('reader');
   const [readerTab, setReaderTab] = useState<ReaderTabId>('dashboard');
   const [adminTab, setAdminTab] = useState<AdminTabId>('donations');
+
+  // Estados de carregamento inicial e alerta discreto de sincronização com o banco.
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [syncError, setSyncError] = useState<string>('');
 
   // Estados compartilhados entre Leitor e Biblioteca.
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
@@ -72,8 +91,61 @@ export function App() {
     INITIAL_DONATION_INTENTS,
   );
 
+  // Carrega os dados iniciais do Supabase (ou do fallback local) na montagem da aplicação.
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadLibraryData() {
+      try {
+        const snapshot = await fetchInitialLibraryData();
+        if (!isMounted) {
+          return;
+        }
+        setUsers(snapshot.users);
+        setBooks(snapshot.books);
+        setLoans(snapshot.loans);
+        setRewards(snapshot.rewards);
+        setReservations(snapshot.reservations);
+        setTransactions(snapshot.transactions);
+        setDonationIntents(snapshot.donationIntents);
+        setSyncError('');
+      } catch (error) {
+        if (!isMounted) {
+          return;
+        }
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível conectar ao banco de dados.';
+        setSyncError(
+          `${message} Exibindo dados locais para manter a navegação disponível.`,
+        );
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadLibraryData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const currentUser =
-    users.find((user) => user.id === INITIAL_CURRENT_USER_ID) ?? users[0];
+    users.find((user) => user.id === INITIAL_CURRENT_USER_ID) ??
+    users.find((user) => user.role === 'reader') ??
+    users[0];
+
+  function handleSyncFailure(error: unknown) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : 'Falha ao sincronizar alteração com o banco de dados.';
+    setSyncError(message);
+  }
 
   // Soma Bibliomoedas em totalPoints e availablePoints e recalcula o nível automaticamente.
   function creditPointsToReader(userId: string, pointsToAdd: number) {
@@ -99,14 +171,17 @@ export function App() {
   }
 
   // RN02 (Resgate/Reserva de Brindes): Debita apenas availablePoints (mantendo totalPoints intacto),
-  // reduz o estoque em 1 e gera código de retirada presencial.
+  // reduz o estoque em 1, gera código de retirada e sincroniza UUIDs com o Supabase.
   function handleConfirmReservation(selectedReward: Reward): RewardReservation {
+    setSyncError('');
     const randomDigits = Math.floor(1000 + Math.random() * 9000);
     const pickupCode = `RET-${randomDigits}`;
     const nowIso = new Date().toISOString();
+    const tempReservationId = `res-${Date.now()}`;
+    const tempTransactionId = `tx-${Date.now()}`;
 
-    const newReservation: RewardReservation = {
-      id: `res-${Date.now()}`,
+    const optimisticReservation: RewardReservation = {
+      id: tempReservationId,
       userId: currentUser.id,
       rewardId: selectedReward.id,
       rewardTitle: selectedReward.title,
@@ -115,6 +190,18 @@ export function App() {
       status: 'pending',
       createdAt: nowIso,
     };
+
+    const optimisticTransaction: PointTransaction = {
+      id: tempTransactionId,
+      userId: currentUser.id,
+      type: 'reward_redemption',
+      points: -selectedReward.pointsCost,
+      description: `Reserva: ${selectedReward.title} (${pickupCode})`,
+      createdAt: nowIso,
+    };
+
+    const userSnapshot = currentUser;
+    const rewardSnapshot = selectedReward;
 
     setUsers((previousUsers) =>
       previousUsers.map((user) =>
@@ -138,25 +225,39 @@ export function App() {
       ),
     );
 
-    const newTransaction: PointTransaction = {
-      id: `tx-${Date.now()}`,
-      userId: currentUser.id,
-      type: 'reward_redemption',
-      points: -selectedReward.pointsCost,
-      description: `Reserva: ${selectedReward.title} (${pickupCode})`,
-      createdAt: nowIso,
-    };
+    setTransactions((previous) => [optimisticTransaction, ...previous]);
+    setReservations((previous) => [optimisticReservation, ...previous]);
 
-    setTransactions((previous) => [newTransaction, ...previous]);
-    setReservations((previous) => [newReservation, ...previous]);
+    void persistRewardReservation({
+      user: userSnapshot,
+      reward: rewardSnapshot,
+      pickupCode,
+      fallbackReservation: optimisticReservation,
+      fallbackTransaction: optimisticTransaction,
+    })
+      .then(({ reservation: savedReservation, transaction: savedTransaction }) => {
+        setReservations((previous) =>
+          previous.map((item) =>
+            item.id === tempReservationId ? savedReservation : item,
+          ),
+        );
+        setTransactions((previous) =>
+          previous.map((item) =>
+            item.id === tempTransactionId ? savedTransaction : item,
+          ),
+        );
+      })
+      .catch(handleSyncFailure);
 
-    return newReservation;
+    return optimisticReservation;
   }
 
-  // RN03 (Intenção de Doação): Registra intenção com status 'pending' aguardando triagem da equipe.
+  // RN03 (Intenção de Doação): Registra intenção 'pending' e sincroniza o UUID gerado pelo banco.
   function handleSubmitDonation(payload: NewDonationPayload) {
-    const newIntent: DonationIntent = {
-      id: `don-${Date.now()}`,
+    setSyncError('');
+    const tempIntentId = `don-${Date.now()}`;
+    const optimisticIntent: DonationIntent = {
+      id: tempIntentId,
       userId: currentUser.id,
       title: payload.title,
       author: payload.author,
@@ -166,10 +267,20 @@ export function App() {
       createdAt: new Date().toISOString(),
     };
 
-    setDonationIntents((previous) => [newIntent, ...previous]);
+    setDonationIntents((previous) => [optimisticIntent, ...previous]);
+
+    void createDonationIntentRecord(currentUser.id, payload, optimisticIntent)
+      .then((savedIntent) => {
+        setDonationIntents((previous) =>
+          previous.map((item) =>
+            item.id === tempIntentId ? savedIntent : item,
+          ),
+        );
+      })
+      .catch(handleSyncFailure);
   }
 
-  // Admin 1A: Aprova doação creditando +B$ 10 ou +B$ 20, recalculando nível e registrando histórico.
+  // Admin 1A: Aprova doação creditando +B$ 10 ou +B$ 20, recalculando nível e persistindo no Supabase.
   function handleApproveDonation(
     intentId: string,
     points: DonationPointsOption,
@@ -179,7 +290,19 @@ export function App() {
       return;
     }
 
+    setSyncError('');
+    const donorSnapshot = users.find((user) => user.id === targetIntent.userId);
     const nowIso = new Date().toISOString();
+    const tempTransactionId = `tx-${Date.now()}`;
+
+    const optimisticTransaction: PointTransaction = {
+      id: tempTransactionId,
+      userId: targetIntent.userId,
+      type: 'donation_approved',
+      points,
+      description: `Doação aprovada: "${targetIntent.title}"`,
+      createdAt: nowIso,
+    };
 
     setDonationIntents((previous) =>
       previous.map((item) =>
@@ -190,21 +313,27 @@ export function App() {
     );
 
     creditPointsToReader(targetIntent.userId, points);
+    setTransactions((previous) => [optimisticTransaction, ...previous]);
 
-    const newTransaction: PointTransaction = {
-      id: `tx-${Date.now()}`,
-      userId: targetIntent.userId,
-      type: 'donation_approved',
+    void approveDonationIntentRecord({
+      intent: targetIntent,
+      donor: donorSnapshot,
       points,
-      description: `Doação aprovada: "${targetIntent.title}"`,
-      createdAt: nowIso,
-    };
-
-    setTransactions((previous) => [newTransaction, ...previous]);
+      fallbackTransaction: optimisticTransaction,
+    })
+      .then(({ transaction: savedTransaction }) => {
+        setTransactions((previous) =>
+          previous.map((item) =>
+            item.id === tempTransactionId ? savedTransaction : item,
+          ),
+        );
+      })
+      .catch(handleSyncFailure);
   }
 
-  // Admin 1B: Rejeita intenção de doação registrando o motivo, sem creditar pontos.
+  // Admin 1B: Rejeita intenção de doação registrando o motivo no estado e no Supabase.
   function handleRejectDonation(intentId: string, reason: string) {
+    setSyncError('');
     setDonationIntents((previous) =>
       previous.map((item) =>
         item.id === intentId
@@ -212,17 +341,21 @@ export function App() {
           : item,
       ),
     );
+
+    void rejectDonationIntentRecord(intentId, reason).catch(handleSyncFailure);
   }
 
-  // Admin 2: Dá baixa em empréstimo, libera o livro no acervo e aplica pontuação oficial (RN01).
+  // Admin 2: Dá baixa em empréstimo, libera o livro no acervo e persiste pontuação (RN01).
   function handleConfirmLoanReturn(loanId: string, framing: ReturnFraming) {
     const targetLoan = loans.find((item) => item.id === loanId);
     if (!targetLoan || targetLoan.status === 'returned') {
       return;
     }
 
+    setSyncError('');
     const nowIso = new Date().toISOString();
     const borrowedBook = books.find((item) => item.id === targetLoan.bookId);
+    const readerSnapshot = users.find((user) => user.id === targetLoan.userId);
     const bookTitle = borrowedBook ? borrowedBook.title : 'Exemplar do acervo';
 
     const pointsByFraming: Record<ReturnFraming, number> = {
@@ -238,6 +371,16 @@ export function App() {
     };
 
     const earnedPoints = pointsByFraming[framing];
+    const tempTransactionId = `tx-${Date.now()}`;
+
+    const optimisticTransaction: PointTransaction = {
+      id: tempTransactionId,
+      userId: targetLoan.userId,
+      type: 'loan_return',
+      points: earnedPoints,
+      description: descriptionByFraming[framing],
+      createdAt: nowIso,
+    };
 
     setLoans((previous) =>
       previous.map((item) =>
@@ -257,42 +400,63 @@ export function App() {
       creditPointsToReader(targetLoan.userId, earnedPoints);
     }
 
-    const newTransaction: PointTransaction = {
-      id: `tx-${Date.now()}`,
-      userId: targetLoan.userId,
-      type: 'loan_return',
-      points: earnedPoints,
-      description: descriptionByFraming[framing],
-      createdAt: nowIso,
-    };
+    setTransactions((previous) => [optimisticTransaction, ...previous]);
 
-    setTransactions((previous) => [newTransaction, ...previous]);
+    void confirmLoanReturnRecord({
+      loan: targetLoan,
+      reader: readerSnapshot,
+      framing,
+      earnedPoints,
+      returnedAt: nowIso,
+      fallbackTransaction: optimisticTransaction,
+    })
+      .then(({ transaction: savedTransaction }) => {
+        setTransactions((previous) =>
+          previous.map((item) =>
+            item.id === tempTransactionId ? savedTransaction : item,
+          ),
+        );
+      })
+      .catch(handleSyncFailure);
   }
 
   // Admin 3A: Confirma retirada presencial de brinde reservado no balcão.
   function handleConfirmReservationPickup(reservationId: string) {
+    setSyncError('');
     setReservations((previous) =>
       previous.map((item) =>
         item.id === reservationId ? { ...item, status: 'picked_up' } : item,
       ),
     );
+
+    void confirmReservationPickupRecord(reservationId).catch(handleSyncFailure);
   }
 
-  // Admin 3B: Ajusta unidades de estoque de um brinde (+1 / -1).
+  // Admin 3B: Ajusta unidades de estoque de um brinde (+1 / -1) e persiste no banco.
   function handleUpdateRewardStock(rewardId: string, delta: number) {
+    const targetReward = rewards.find((item) => item.id === rewardId);
+    if (!targetReward) {
+      return;
+    }
+
+    setSyncError('');
+    const nextStock = Math.max(0, targetReward.stock + delta);
+
     setRewards((previous) =>
       previous.map((item) =>
-        item.id === rewardId
-          ? { ...item, stock: Math.max(0, item.stock + delta) }
-          : item,
+        item.id === rewardId ? { ...item, stock: nextStock } : item,
       ),
     );
+
+    void updateRewardStockRecord(rewardId, nextStock).catch(handleSyncFailure);
   }
 
-  // Admin 3C: Cadastra novo brinde na vitrine.
+  // Admin 3C: Cadastra novo brinde na vitrine e sincroniza o UUID retornado pelo banco.
   function handleCreateReward(payload: NewRewardPayload) {
-    const newReward: Reward = {
-      id: `rw-${Date.now()}`,
+    setSyncError('');
+    const tempRewardId = `rw-${Date.now()}`;
+    const optimisticReward: Reward = {
+      id: tempRewardId,
       title: payload.title,
       description: payload.description,
       pointsCost: payload.pointsCost,
@@ -300,31 +464,66 @@ export function App() {
       imageUrl: payload.imageUrl,
     };
 
-    setRewards((previous) => [...previous, newReward]);
+    setRewards((previous) => [...previous, optimisticReward]);
+
+    void createRewardRecord(payload, optimisticReward)
+      .then((savedReward) => {
+        setRewards((previous) =>
+          previous.map((item) =>
+            item.id === tempRewardId ? savedReward : item,
+          ),
+        );
+      })
+      .catch(handleSyncFailure);
   }
 
-  // Admin 4A: Cadastra novo livro manualmente no acervo.
+  // Admin 4A: Cadastra novo livro manualmente no acervo e sincroniza o UUID gerado pelo Supabase.
   function handleCreateBook(values: BookFormValues) {
-    const newBook: Book = {
-      id: `bk-${Date.now()}`,
+    setSyncError('');
+    const tempBookId = `bk-${Date.now()}`;
+    const optimisticBook: Book = {
+      id: tempBookId,
       ...values,
     };
 
-    setBooks((previous) => [newBook, ...previous]);
+    setBooks((previous) => [optimisticBook, ...previous]);
+
+    void createBookRecord(values, optimisticBook)
+      .then((savedBook) => {
+        setBooks((previous) =>
+          previous.map((book) => (book.id === tempBookId ? savedBook : book)),
+        );
+      })
+      .catch(handleSyncFailure);
   }
 
-  // Admin 4B: Atualiza dados de um livro existente no acervo.
+  // Admin 4B: Atualiza dados de um livro existente no estado e no Supabase.
   function handleUpdateBook(bookId: string, values: BookFormValues) {
+    setSyncError('');
     setBooks((previous) =>
       previous.map((book) =>
         book.id === bookId ? { ...book, ...values } : book,
       ),
     );
+
+    void updateBookRecord(bookId, values)
+      .then((savedBook) => {
+        if (!savedBook) {
+          return;
+        }
+        setBooks((previous) =>
+          previous.map((book) => (book.id === bookId ? savedBook : book)),
+        );
+      })
+      .catch(handleSyncFailure);
   }
 
   // Admin 4C: Remove livro do acervo após confirmação via Modal.
   function handleDeleteBook(bookId: string) {
+    setSyncError('');
     setBooks((previous) => previous.filter((book) => book.id !== bookId));
+
+    void deleteBookRecord(bookId).catch(handleSyncFailure);
   }
 
   // Contadores rápidos para os indicadores operacionais das abas administrativas.
@@ -338,6 +537,52 @@ export function App() {
     (res) => res.status === 'pending',
   ).length;
 
+  // Bloco reutilizável de feedback de carregamento inicial e erro discreto de sincronização.
+  const statusNotification = (
+    <>
+      {syncError && (
+        <div
+          role="alert"
+          className="mb-5 bg-amber-50 border border-amber-300 rounded-lg p-3.5 flex items-start justify-between gap-3 text-amber-950"
+        >
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm font-medium">
+            <AlertCircle
+              size={18}
+              aria-hidden="true"
+              className="text-amber-700 shrink-0 mt-0.5"
+            />
+            <span>{syncError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSyncError('')}
+            aria-label="Fechar aviso de sincronização"
+            className="min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-md text-amber-800 hover:bg-amber-100 transition-colors shrink-0"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {isLoading && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-white border border-slate-200 rounded-lg p-8 flex flex-col items-center justify-center gap-3 text-slate-700 shadow-sm"
+        >
+          <Loader2
+            size={28}
+            aria-hidden="true"
+            className="text-primary animate-spin"
+          />
+          <p className="text-sm font-semibold">
+            Carregando dados da biblioteca...
+          </p>
+        </div>
+      )}
+    </>
+  );
+
   if (viewMode === 'admin') {
     return (
       <AdminLayout
@@ -349,7 +594,9 @@ export function App() {
         activeLoansCount={activeLoansCount}
         pendingReservationsCount={pendingReservationsCount}
       >
-        {adminTab === 'donations' && (
+        {statusNotification}
+
+        {!isLoading && adminTab === 'donations' && (
           <DonationQueue
             donationIntents={donationIntents}
             users={users}
@@ -358,7 +605,7 @@ export function App() {
           />
         )}
 
-        {adminTab === 'returns' && (
+        {!isLoading && adminTab === 'returns' && (
           <LoanReturnsManager
             loans={loans}
             books={books}
@@ -367,7 +614,7 @@ export function App() {
           />
         )}
 
-        {adminTab === 'rewards' && (
+        {!isLoading && adminTab === 'rewards' && (
           <RewardsManager
             rewards={rewards}
             reservations={reservations}
@@ -378,7 +625,7 @@ export function App() {
           />
         )}
 
-        {adminTab === 'catalog' && (
+        {!isLoading && adminTab === 'catalog' && (
           <BookCatalogManager
             books={books}
             onCreateBook={handleCreateBook}
@@ -399,10 +646,12 @@ export function App() {
       readerName={currentUser.name}
       availablePoints={currentUser.availablePoints}
     >
-      {readerTab === 'dashboard' && (
+      {statusNotification}
+
+      {!isLoading && readerTab === 'dashboard' && (
         <ReaderDashboard
           currentUser={currentUser}
-          users={users}
+          users={users.filter((user) => user.role === 'reader')}
           loans={loans}
           books={books}
           transactions={transactions}
@@ -410,9 +659,9 @@ export function App() {
         />
       )}
 
-      {readerTab === 'catalog' && <BookCatalog books={books} />}
+      {!isLoading && readerTab === 'catalog' && <BookCatalog books={books} />}
 
-      {readerTab === 'rewards' && (
+      {!isLoading && readerTab === 'rewards' && (
         <RewardsStore
           availablePoints={currentUser.availablePoints}
           totalPoints={currentUser.totalPoints}
@@ -424,7 +673,7 @@ export function App() {
         />
       )}
 
-      {readerTab === 'donations' && (
+      {!isLoading && readerTab === 'donations' && (
         <DonationIntentForm
           donationIntents={donationIntents.filter(
             (intent) => intent.userId === currentUser.id,
@@ -433,7 +682,7 @@ export function App() {
         />
       )}
 
-      {readerTab === 'how-it-works' && <HowItWorks />}
+      {!isLoading && readerTab === 'how-it-works' && <HowItWorks />}
     </ReaderLayout>
   );
 }
