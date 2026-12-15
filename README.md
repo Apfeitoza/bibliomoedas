@@ -77,28 +77,27 @@ Projeto desenvolvido no âmbito da **Atividade Extensionista II** do curso de **
 │   └── seed.sql         # Schema relacional PostgreSQL e dados iniciais
 └── index.html
 ```
+
 ## Como Executar Localmente
 Pré-requisitos
 Node.js 18+ e npm
 
 ### Passo a passo
-´´´
+
 # 1. Clone o repositório
-git clone [https://github.com/SEU-USUARIO/bibliomoedas-app.git](https://github.com/SEU-USUARIO/bibliomoedas-app.git)
-cd bibliomoedas-app
+
+`git clone [https://github.com/SEU-USUARIO/bibliomoedas-app.git](https://github.com/SEU-USUARIO/bibliomoedas-app.git)
+cd bibliomoedas-app`
 
 # 2. Instale as dependências
-npm install
+`npm install`
 
 # 3. Inicie o servidor de desenvolvimento
-npm run dev
-´´´
+`npm run dev`
 
 Para gerar o build de produção e validar a tipagem TypeScript:
 
-´´´
-npm run build
-´´´
+`npm run build`
 
 ## Próximos Passos (Roadmap)
 
