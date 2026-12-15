@@ -76,7 +76,7 @@ Projeto desenvolvido no âmbito da **Atividade Extensionista II** do curso de **
 ├── supabase/
 │   └── seed.sql         # Schema relacional PostgreSQL e dados iniciais
 └── index.html
-
+```
 ## Como Executar Localmente
 Pré-requisitos
 Node.js 18+ e npm
