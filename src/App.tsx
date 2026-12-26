@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Loader2, X } from 'lucide-react';
+import { AlertCircle, BookOpen, Loader2, X } from 'lucide-react';
+import { isSupabaseConfigured } from './lib/supabase';
 import type {
   AdminTabId,
   AppViewMode,
@@ -606,6 +607,26 @@ export function App() {
       )}
     </>
   );
+
+  if (isSupabaseConfigured && isLoading) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen bg-neutral text-slate-900 flex flex-col items-center justify-center gap-3 px-4 text-center"
+      >
+        <div className="w-12 h-12 rounded-xl bg-primary text-white flex items-center justify-center shadow-sm motion-safe:animate-pulse">
+          <BookOpen size={26} aria-hidden="true" />
+        </div>
+        <h1 className="text-lg sm:text-xl font-bold text-primary-dark">
+          Carregando Bibliomoedas...
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-600">
+          Conectando ao acervo da Biblioteca Pública &ldquo;Nina Silva&rdquo;
+        </p>
+      </div>
+    );
+  }
 
   if (viewMode === 'admin') {
     return (
