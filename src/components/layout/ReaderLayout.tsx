@@ -6,8 +6,10 @@ import {
   HeartHandshake,
   HelpCircle,
   LayoutDashboard,
+  Users,
 } from 'lucide-react';
-import type { AppViewMode, ReaderTabId } from '../../types/library';
+import type { AppViewMode, ReaderTabId, User } from '../../types/library';
+import { Select, type SelectOption } from '../ui/Select';
 import { ProfileSwitcher } from './ProfileSwitcher';
 
 // Propriedades do layout principal da Visão do Leitor.
@@ -18,6 +20,9 @@ export interface ReaderLayoutProps {
   onViewModeChange: (mode: AppViewMode) => void;
   readerName: string;
   availablePoints: number;
+  readers: User[];
+  selectedReaderId: string;
+  onSelectReader: (readerId: string) => void;
   children: React.ReactNode;
 }
 
@@ -72,8 +77,16 @@ export function ReaderLayout({
   onViewModeChange,
   readerName,
   availablePoints,
+  readers,
+  selectedReaderId,
+  onSelectReader,
   children,
 }: ReaderLayoutProps) {
+  const readerOptions: SelectOption[] = readers.map((reader) => ({
+    value: reader.id,
+    label: `${reader.name} — B$ ${reader.availablePoints}`,
+  }));
+
   return (
     <div className="min-h-screen bg-neutral text-slate-900 flex flex-col">
       {/* Link de salto rápido para leitores de tela e navegação via teclado (eMAG) */}
@@ -155,6 +168,33 @@ export function ReaderLayout({
             </ul>
           </div>
         </nav>
+
+        {/* Faixa discreta e responsiva para troca rápida de leitor nos testes de usabilidade (MVP) */}
+        {readerOptions.length > 0 && (
+          <div className="bg-slate-50 text-slate-900 border-b border-slate-200">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <p className="text-xs text-slate-600 inline-flex items-center gap-1.5">
+                <Users
+                  size={15}
+                  aria-hidden="true"
+                  className="text-primary shrink-0"
+                />
+                <span>
+                  Simulação de perfil para testes de usabilidade (MVP)
+                </span>
+              </p>
+
+              <div className="w-full sm:max-w-sm">
+                <Select
+                  label="Leitor ativo (teste):"
+                  options={readerOptions}
+                  value={selectedReaderId}
+                  onChange={onSelectReader}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Conteúdo Principal da Aba Ativa */}

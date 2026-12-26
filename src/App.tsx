@@ -64,6 +64,8 @@ import { HowItWorks } from './components/reader/HowItWorks';
 import { ReaderDashboard } from './components/reader/ReaderDashboard';
 import { RewardsStore } from './components/reader/RewardsStore';
 
+const SELECTED_READER_STORAGE_KEY = 'bibliomoedas_selected_reader_id';
+
 /**
  * Aplicação principal — Visão do Leitor e Painel da Biblioteca integrados ao Supabase
  * (com fallback seguro para dados locais quando variáveis de ambiente não estão definidas).
@@ -73,6 +75,18 @@ export function App() {
   const [viewMode, setViewMode] = useState<AppViewMode>('reader');
   const [readerTab, setReaderTab] = useState<ReaderTabId>('dashboard');
   const [adminTab, setAdminTab] = useState<AdminTabId>('donations');
+
+  // Leitor ativo selecionado para testes de usabilidade no MVP (persistido no navegador).
+  const [selectedReaderId, setSelectedReaderId] = useState<string>(() => {
+    try {
+      return (
+        window.localStorage.getItem(SELECTED_READER_STORAGE_KEY) ??
+        INITIAL_CURRENT_USER_ID
+      );
+    } catch {
+      return INITIAL_CURRENT_USER_ID;
+    }
+  });
 
   // Estados de carregamento inicial e alerta discreto de sincronização com o banco.
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -134,10 +148,20 @@ export function App() {
     };
   }, []);
 
+  const readerUsers = users.filter((user) => user.role === 'reader');
   const currentUser =
-    users.find((user) => user.id === INITIAL_CURRENT_USER_ID) ??
-    users.find((user) => user.role === 'reader') ??
+    readerUsers.find((user) => user.id === selectedReaderId) ??
+    readerUsers[0] ??
     users[0];
+
+  function handleSelectReader(readerId: string) {
+    setSelectedReaderId(readerId);
+    try {
+      window.localStorage.setItem(SELECTED_READER_STORAGE_KEY, readerId);
+    } catch {
+      // Ignora caso o armazenamento local esteja bloqueado no navegador
+    }
+  }
 
   function handleSyncFailure(error: unknown) {
     const message =
@@ -645,13 +669,16 @@ export function App() {
       onViewModeChange={setViewMode}
       readerName={currentUser.name}
       availablePoints={currentUser.availablePoints}
+      readers={readerUsers}
+      selectedReaderId={currentUser.id}
+      onSelectReader={handleSelectReader}
     >
       {statusNotification}
 
       {!isLoading && readerTab === 'dashboard' && (
         <ReaderDashboard
           currentUser={currentUser}
-          users={users.filter((user) => user.role === 'reader')}
+          users={readerUsers}
           loans={loans}
           books={books}
           transactions={transactions}
