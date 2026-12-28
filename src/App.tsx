@@ -40,6 +40,7 @@ import {
 import { calculateReaderLevel } from './utils/points';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { ReaderLayout } from './components/layout/ReaderLayout';
+import { Toast, type ToastVariant } from './components/ui/Toast';
 import {
   BookCatalogManager,
   type BookFormValues,
@@ -89,9 +90,22 @@ export function App() {
     }
   });
 
-  // Estados de carregamento inicial e alerta discreto de sincronização com o banco.
+  // Estados de carregamento inicial, alerta de sincronização e Toast flutuante acessível.
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [syncError, setSyncError] = useState<string>('');
+  const [toastMessage, setToastMessage] = useState<{
+    id: number;
+    variant: ToastVariant;
+    message: string;
+  } | null>(null);
+
+  function showToast(variant: ToastVariant, message: string) {
+    setToastMessage({
+      id: Date.now(),
+      variant,
+      message,
+    });
+  }
 
   // Estados compartilhados entre Leitor e Biblioteca.
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
@@ -170,6 +184,7 @@ export function App() {
         ? error.message
         : 'Falha ao sincronizar alteração com o banco de dados.';
     setSyncError(message);
+    showToast('error', message);
   }
 
   // Soma Bibliomoedas em totalPoints e availablePoints e recalcula o nível automaticamente.
@@ -252,6 +267,11 @@ export function App() {
 
     setTransactions((previous) => [optimisticTransaction, ...previous]);
     setReservations((previous) => [optimisticReservation, ...previous]);
+    showToast(
+      'success',
+      `Reserva confirmada! Código de retirada: ${pickupCode}`,
+    );
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     void persistRewardReservation({
       user: userSnapshot,
@@ -293,6 +313,10 @@ export function App() {
     };
 
     setDonationIntents((previous) => [optimisticIntent, ...previous]);
+    showToast(
+      'success',
+      `Intenção de doação de "${payload.title}" enviada para triagem!`,
+    );
 
     void createDonationIntentRecord(currentUser.id, payload, optimisticIntent)
       .then((savedIntent) => {
@@ -339,6 +363,10 @@ export function App() {
 
     creditPointsToReader(targetIntent.userId, points);
     setTransactions((previous) => [optimisticTransaction, ...previous]);
+    showToast(
+      'success',
+      `Doação de "${targetIntent.title}" aprovada (+B$ ${points})!`,
+    );
 
     void approveDonationIntentRecord({
       intent: targetIntent,
@@ -358,6 +386,7 @@ export function App() {
 
   // Admin 1B: Rejeita intenção de doação registrando o motivo no estado e no Supabase.
   function handleRejectDonation(intentId: string, reason: string) {
+    const targetIntent = donationIntents.find((item) => item.id === intentId);
     setSyncError('');
     setDonationIntents((previous) =>
       previous.map((item) =>
@@ -365,6 +394,12 @@ export function App() {
           ? { ...item, status: 'rejected', rejectionReason: reason }
           : item,
       ),
+    );
+    showToast(
+      'success',
+      targetIntent
+        ? `Intenção de doação de "${targetIntent.title}" marcada como não aceita.`
+        : 'Intenção de doação marcada como não aceita.',
     );
 
     void rejectDonationIntentRecord(intentId, reason).catch(handleSyncFailure);
@@ -426,6 +461,12 @@ export function App() {
     }
 
     setTransactions((previous) => [optimisticTransaction, ...previous]);
+    showToast(
+      'success',
+      earnedPoints > 0
+        ? `Devolução de "${bookTitle}" confirmada (+B$ ${earnedPoints})!`
+        : `Devolução em atraso de "${bookTitle}" registrada (B$ 0).`,
+    );
 
     void confirmLoanReturnRecord({
       loan: targetLoan,
@@ -447,11 +488,20 @@ export function App() {
 
   // Admin 3A: Confirma retirada presencial de brinde reservado no balcão.
   function handleConfirmReservationPickup(reservationId: string) {
+    const targetReservation = reservations.find(
+      (item) => item.id === reservationId,
+    );
     setSyncError('');
     setReservations((previous) =>
       previous.map((item) =>
         item.id === reservationId ? { ...item, status: 'picked_up' } : item,
       ),
+    );
+    showToast(
+      'success',
+      targetReservation
+        ? `Retirada do código ${targetReservation.pickupCode} confirmada!`
+        : 'Retirada presencial do brinde confirmada!',
     );
 
     void confirmReservationPickupRecord(reservationId).catch(handleSyncFailure);
@@ -490,6 +540,10 @@ export function App() {
     };
 
     setRewards((previous) => [...previous, optimisticReward]);
+    showToast(
+      'success',
+      `Brinde "${payload.title}" adicionado à vitrine!`,
+    );
 
     void createRewardRecord(payload, optimisticReward)
       .then((savedReward) => {
@@ -512,6 +566,10 @@ export function App() {
     };
 
     setBooks((previous) => [optimisticBook, ...previous]);
+    showToast(
+      'success',
+      `Livro "${values.title}" cadastrado no acervo!`,
+    );
 
     void createBookRecord(values, optimisticBook)
       .then((savedBook) => {
@@ -530,6 +588,10 @@ export function App() {
         book.id === bookId ? { ...book, ...values } : book,
       ),
     );
+    showToast(
+      'success',
+      `Dados do livro "${values.title}" atualizados!`,
+    );
 
     void updateBookRecord(bookId, values)
       .then((savedBook) => {
@@ -545,8 +607,15 @@ export function App() {
 
   // Admin 4C: Remove livro do acervo após confirmação via Modal.
   function handleDeleteBook(bookId: string) {
+    const deletedBook = books.find((book) => book.id === bookId);
     setSyncError('');
     setBooks((previous) => previous.filter((book) => book.id !== bookId));
+    showToast(
+      'success',
+      deletedBook
+        ? `Exemplar "${deletedBook.title}" removido do acervo.`
+        : 'Exemplar removido do acervo.',
+    );
 
     void deleteBookRecord(bookId).catch(handleSyncFailure);
   }
@@ -628,110 +697,126 @@ export function App() {
     );
   }
 
+  const activeToast = toastMessage ? (
+    <Toast
+      key={toastMessage.id}
+      variant={toastMessage.variant}
+      message={toastMessage.message}
+      onClose={() => setToastMessage(null)}
+    />
+  ) : null;
+
   if (viewMode === 'admin') {
     return (
-      <AdminLayout
-        activeTab={adminTab}
-        onTabChange={setAdminTab}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        pendingDonationsCount={pendingDonationsCount}
-        activeLoansCount={activeLoansCount}
-        pendingReservationsCount={pendingReservationsCount}
-      >
-        {statusNotification}
+      <>
+        <AdminLayout
+          activeTab={adminTab}
+          onTabChange={setAdminTab}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          pendingDonationsCount={pendingDonationsCount}
+          activeLoansCount={activeLoansCount}
+          pendingReservationsCount={pendingReservationsCount}
+        >
+          {statusNotification}
 
-        {!isLoading && adminTab === 'donations' && (
-          <DonationQueue
-            donationIntents={donationIntents}
-            users={users}
-            onApproveDonation={handleApproveDonation}
-            onRejectDonation={handleRejectDonation}
-          />
-        )}
+          {!isLoading && adminTab === 'donations' && (
+            <DonationQueue
+              donationIntents={donationIntents}
+              users={users}
+              onApproveDonation={handleApproveDonation}
+              onRejectDonation={handleRejectDonation}
+            />
+          )}
 
-        {!isLoading && adminTab === 'returns' && (
-          <LoanReturnsManager
-            loans={loans}
-            books={books}
-            users={users}
-            onConfirmReturn={handleConfirmLoanReturn}
-          />
-        )}
+          {!isLoading && adminTab === 'returns' && (
+            <LoanReturnsManager
+              loans={loans}
+              books={books}
+              users={users}
+              onConfirmReturn={handleConfirmLoanReturn}
+            />
+          )}
 
-        {!isLoading && adminTab === 'rewards' && (
-          <RewardsManager
-            rewards={rewards}
-            reservations={reservations}
-            users={users}
-            onConfirmPickup={handleConfirmReservationPickup}
-            onUpdateStock={handleUpdateRewardStock}
-            onCreateReward={handleCreateReward}
-          />
-        )}
+          {!isLoading && adminTab === 'rewards' && (
+            <RewardsManager
+              rewards={rewards}
+              reservations={reservations}
+              users={users}
+              onConfirmPickup={handleConfirmReservationPickup}
+              onUpdateStock={handleUpdateRewardStock}
+              onCreateReward={handleCreateReward}
+            />
+          )}
 
-        {!isLoading && adminTab === 'catalog' && (
-          <BookCatalogManager
-            books={books}
-            onCreateBook={handleCreateBook}
-            onUpdateBook={handleUpdateBook}
-            onDeleteBook={handleDeleteBook}
-          />
-        )}
-      </AdminLayout>
+          {!isLoading && adminTab === 'catalog' && (
+            <BookCatalogManager
+              books={books}
+              onCreateBook={handleCreateBook}
+              onUpdateBook={handleUpdateBook}
+              onDeleteBook={handleDeleteBook}
+            />
+          )}
+        </AdminLayout>
+        {activeToast}
+      </>
     );
   }
 
   return (
-    <ReaderLayout
-      activeTab={readerTab}
-      onTabChange={setReaderTab}
-      viewMode={viewMode}
-      onViewModeChange={setViewMode}
-      readerName={currentUser.name}
-      availablePoints={currentUser.availablePoints}
-      readers={readerUsers}
-      selectedReaderId={currentUser.id}
-      onSelectReader={handleSelectReader}
-    >
-      {statusNotification}
+    <>
+      <ReaderLayout
+        activeTab={readerTab}
+        onTabChange={setReaderTab}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        readerName={currentUser.name}
+        availablePoints={currentUser.availablePoints}
+        readers={readerUsers}
+        selectedReaderId={currentUser.id}
+        onSelectReader={handleSelectReader}
+      >
+        {statusNotification}
 
-      {!isLoading && readerTab === 'dashboard' && (
-        <ReaderDashboard
-          currentUser={currentUser}
-          users={readerUsers}
-          loans={loans}
-          books={books}
-          transactions={transactions}
-          onNavigateTab={setReaderTab}
-        />
-      )}
+        {!isLoading && readerTab === 'dashboard' && (
+          <ReaderDashboard
+            currentUser={currentUser}
+            users={readerUsers}
+            loans={loans}
+            books={books}
+            transactions={transactions}
+            onNavigateTab={setReaderTab}
+          />
+        )}
 
-      {!isLoading && readerTab === 'catalog' && <BookCatalog books={books} />}
+        {!isLoading && readerTab === 'catalog' && <BookCatalog books={books} />}
 
-      {!isLoading && readerTab === 'rewards' && (
-        <RewardsStore
-          availablePoints={currentUser.availablePoints}
-          totalPoints={currentUser.totalPoints}
-          rewards={rewards}
-          reservations={reservations.filter(
-            (res) => res.userId === currentUser.id,
-          )}
-          onConfirmReservation={handleConfirmReservation}
-        />
-      )}
+        {!isLoading && readerTab === 'rewards' && (
+          <RewardsStore
+            availablePoints={currentUser.availablePoints}
+            totalPoints={currentUser.totalPoints}
+            rewards={rewards}
+            reservations={reservations.filter(
+              (res) => res.userId === currentUser.id,
+            )}
+            onConfirmReservation={handleConfirmReservation}
+          />
+        )}
 
-      {!isLoading && readerTab === 'donations' && (
-        <DonationIntentForm
-          donationIntents={donationIntents.filter(
-            (intent) => intent.userId === currentUser.id,
-          )}
-          onSubmitDonation={handleSubmitDonation}
-        />
-      )}
+        {!isLoading && readerTab === 'donations' && (
+          <DonationIntentForm
+            donationIntents={donationIntents.filter(
+              (intent) => intent.userId === currentUser.id,
+            )}
+            onSubmitDonation={handleSubmitDonation}
+            onValidationError={(message) => showToast('error', message)}
+          />
+        )}
 
-      {!isLoading && readerTab === 'how-it-works' && <HowItWorks />}
-    </ReaderLayout>
+        {!isLoading && readerTab === 'how-it-works' && <HowItWorks />}
+      </ReaderLayout>
+      {activeToast}
+    </>
   );
 }
 

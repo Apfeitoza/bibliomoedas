@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type React from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -26,6 +27,7 @@ export interface NewDonationPayload {
 export interface DonationIntentFormProps {
   donationIntents: DonationIntent[];
   onSubmitDonation: (payload: NewDonationPayload) => void;
+  onValidationError?: (message: string) => void;
 }
 
 // Lista de critérios obrigatórios de triagem que o leitor precisa marcar antes do envio.
@@ -65,6 +67,7 @@ const DONATION_STATUS_LABELS: Record<
 export function DonationIntentForm({
   donationIntents,
   onSubmitDonation,
+  onValidationError,
 }: DonationIntentFormProps) {
   // Estados do checklist obrigatório de critérios.
   const [checkedCriteria, setCheckedCriteria] = useState<
@@ -85,9 +88,34 @@ export function DonationIntentForm({
   const [attemptedSubmit, setAttemptedSubmit] = useState<boolean>(false);
   const [submittedTitle, setSubmittedTitle] = useState<string>('');
 
+  // Referências para rolagem suave e foco ativo na primeira pendência ao validar o formulário.
+  const checklistFieldsetRef = useRef<HTMLFieldSetElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const authorInputRef = useRef<HTMLInputElement>(null);
+  const conditionTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const photoContainerRef = useRef<HTMLDivElement>(null);
+
   const allCriteriaChecked = SCREENING_CRITERIA.every(
     (item) => checkedCriteria[item.id],
   );
+
+  // Lista legível de pendências atuais para orientar o leitor antes do envio.
+  const pendingRequirements: string[] = [];
+  if (!allCriteriaChecked) {
+    pendingRequirements.push('marcar todos os itens do checklist de triagem');
+  }
+  if (!title.trim()) {
+    pendingRequirements.push('informar o título do livro');
+  }
+  if (!author.trim()) {
+    pendingRequirements.push('informar o(a) autor(a)');
+  }
+  if (!conditionNotes.trim()) {
+    pendingRequirements.push('descrever as condições físicas');
+  }
+  if (!photoPreviewUrl.trim()) {
+    pendingRequirements.push('anexar a foto do exemplar');
+  }
 
   function handleToggleCriterion(key: CriterionKey) {
     setCheckedCriteria((previous) => ({
@@ -96,19 +124,63 @@ export function DonationIntentForm({
     }));
   }
 
+  function focusFirstPendingElement() {
+    if (!allCriteriaChecked && checklistFieldsetRef.current) {
+      checklistFieldsetRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      checklistFieldsetRef.current.focus({ preventScroll: true });
+      return;
+    }
+
+    if (!title.trim() && titleInputRef.current) {
+      titleInputRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      titleInputRef.current.focus({ preventScroll: true });
+      return;
+    }
+
+    if (!author.trim() && authorInputRef.current) {
+      authorInputRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      authorInputRef.current.focus({ preventScroll: true });
+      return;
+    }
+
+    if (!conditionNotes.trim() && conditionTextareaRef.current) {
+      conditionTextareaRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      conditionTextareaRef.current.focus({ preventScroll: true });
+      return;
+    }
+
+    if (!photoPreviewUrl.trim() && photoContainerRef.current) {
+      photoContainerRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      const firstInput =
+        photoContainerRef.current.querySelector<HTMLInputElement>('input');
+      (firstInput ?? photoContainerRef.current).focus({ preventScroll: true });
+    }
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttemptedSubmit(true);
     setSubmittedTitle('');
 
-    const isFormValid =
-      allCriteriaChecked &&
-      title.trim().length > 0 &&
-      author.trim().length > 0 &&
-      conditionNotes.trim().length > 0 &&
-      photoPreviewUrl.trim().length > 0;
-
-    if (!isFormValid) {
+    if (pendingRequirements.length > 0) {
+      const alertSummary = `Falta ${pendingRequirements.join(', ')}.`;
+      onValidationError?.(alertSummary);
+      focusFirstPendingElement();
       return;
     }
 
@@ -120,7 +192,7 @@ export function DonationIntentForm({
       photoUrl: photoPreviewUrl.trim(),
     });
 
-    // Limpa os campos após envio bem-sucedido e exibe mensagem clara de confirmação.
+    // Limpa os campos após envio bem-sucedido, exibe confirmação e rola suavemente para o topo.
     setSubmittedTitle(cleanTitle);
     setAttemptedSubmit(false);
     setCheckedCriteria({
@@ -132,6 +204,7 @@ export function DonationIntentForm({
     setAuthor('');
     setConditionNotes('');
     setPhotoPreviewUrl('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   return (
@@ -178,8 +251,19 @@ export function DonationIntentForm({
         className="flex flex-col gap-5"
       >
         {/* Etapa A: Checklist obrigatório de critérios de aceite */}
-        <Card as="section">
-          <fieldset>
+        <Card
+          as="section"
+          className={
+            attemptedSubmit && !allCriteriaChecked
+              ? 'border-2 border-error bg-red-50/20'
+              : ''
+          }
+        >
+          <fieldset
+            ref={checklistFieldsetRef}
+            tabIndex={-1}
+            className="focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
+          >
             <legend className="text-base sm:text-lg font-bold text-primary-dark flex items-center gap-2 mb-1">
               <ClipboardCheck
                 size={20}
@@ -249,6 +333,7 @@ export function DonationIntentForm({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
             <Input
+              ref={titleInputRef}
               label="Título do livro"
               placeholder="Ex.: Vidas Secas"
               required
@@ -262,6 +347,7 @@ export function DonationIntentForm({
             />
 
             <Input
+              ref={authorInputRef}
               label="Autor(a)"
               placeholder="Ex.: Graciliano Ramos"
               required
@@ -276,6 +362,7 @@ export function DonationIntentForm({
           </div>
 
           <Textarea
+            ref={conditionTextareaRef}
             label="Condições físicas do exemplar"
             placeholder="Descreva o estado da capa, lombada e miolo (ex.: capa brochura bem conservada, sem grifos ou manchas)."
             required
@@ -288,19 +375,42 @@ export function DonationIntentForm({
             }
           />
 
-          <ImagePicker
-            label="Foto do livro (capa e estado físico)"
-            required
-            aspectRatio="2/3"
-            value={photoPreviewUrl}
-            onChange={setPhotoPreviewUrl}
-            error={
-              attemptedSubmit && !photoPreviewUrl.trim()
-                ? 'Anexe uma foto nítida das condições físicas do livro.'
-                : undefined
-            }
-            previewAlt="Pré-visualização da foto do livro anexado para doação"
-          />
+          <div ref={photoContainerRef} tabIndex={-1} className="focus:outline-none">
+            <ImagePicker
+              label="Foto do livro (capa e estado físico)"
+              required
+              aspectRatio="2/3"
+              value={photoPreviewUrl}
+              onChange={setPhotoPreviewUrl}
+              error={
+                attemptedSubmit && !photoPreviewUrl.trim()
+                  ? 'Anexe uma foto nítida das condições físicas do livro.'
+                  : undefined
+              }
+              previewAlt="Pré-visualização da foto do livro anexado para doação"
+            />
+          </div>
+
+          {attemptedSubmit && pendingRequirements.length > 0 && (
+            <div
+              role="alert"
+              className="bg-red-50 border border-red-300 rounded-md p-3 flex items-start gap-2.5 text-xs sm:text-sm text-red-900"
+            >
+              <AlertCircle
+                size={18}
+                aria-hidden="true"
+                className="text-red-700 shrink-0 mt-0.5"
+              />
+              <div>
+                <p className="font-bold">
+                  Revise as pendências antes de enviar:
+                </p>
+                <p className="mt-0.5">
+                  Falta {pendingRequirements.join(', ')}.
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="pt-2 border-t border-slate-100 flex flex-col md:flex-row md:justify-end">
             <Button
