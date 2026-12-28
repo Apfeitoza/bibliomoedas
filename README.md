@@ -110,7 +110,7 @@ Para gerar o build de produção e validar a tipagem TypeScript:
 
 [x] Etapa 5: Persistência em nuvem com Supabase + deploy na Vercel 
 
-[ ] Validação: Testes de usabilidade com usuários reais e coleta de feedback
+[x] Validação: Testes de usabilidade com usuários reais e coleta de feedback
 
 [ ] Evoluções V2: Autenticação básica (Leitor/Admin) com RLS e restrição de upload apenas por câmera/arquivo na intenção de doação
 
